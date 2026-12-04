@@ -3,8 +3,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24811498.svg)](https://doi.org/10.5281/zenodo.24811498)
 
 **Author**: Yusuke Maeda  
-**DOI**: [10.5281/zenodo.24811498](https://doi.org/10.5281/zenodo.24811498)  
-**Repository**: `https://github.com/AwakeningOS/fjpt`
+**Paper (alphaXiv)**: [2612.forward-only-post-training-fjpt](https://www.alphaxiv.org/abs/2612.forward-only-post-training-fjpt) · **Permanent DOI (Zenodo)**: [10.5281/zenodo.24811498](https://doi.org/10.5281/zenodo.24811498) · **Hugging Face**: [AwakeningOS/fjpt](https://huggingface.co/AwakeningOS/fjpt) · **GitHub**: [AwakeningOS/fjpt](https://github.com/AwakeningOS/fjpt)
 
 **FJPT（Forward Jacobian Post-Training）** は、事前学習済みの因果言語モデル（Hugging Face `CausalLM`）に対して **自動微分（Forward-mode AD / JVP）も誤差逆伝播（`.backward()`）も一切使わず**、正負対称の有限差分プローブとオンライン有効ヤコビアン代理モデル（effective Jacobian surrogate）推定によって既存の線形層重みを直接更新する事後学習手法・ランタイムです。推論時の追加パラメータ（LoRA アダプタ等）を増やさず、更新後のモデルはそのまま標準の BF16 Hugging Face モデルとして書き出せます。
 
