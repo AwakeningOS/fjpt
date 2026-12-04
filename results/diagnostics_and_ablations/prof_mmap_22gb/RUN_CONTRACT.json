@@ -1,0 +1,61 @@
+{
+  "mode": "fjpt-ablation-full",
+  "config": {
+    "seed": 20261129,
+    "filter_dim": 16,
+    "fb_dim": 128,
+    "waves": 4,
+    "wave_batch": 2,
+    "amplitude": 0.0025,
+    "context": 0.25,
+    "action": 0.35,
+    "batch": 12,
+    "lm_chunk": 128,
+    "eval_every": 0,
+    "eval_examples": 64,
+    "generation_tokens": 192,
+    "max_step_multiple": 2.0,
+    "target_steps": 3000,
+    "bank_balanced": true,
+    "ablation": "full",
+    "cooldown_min_ratio": 0.25,
+    "cooldown_start_frac": 0.6666666666666666
+  },
+  "model": {
+    "repo": "openbmb/MiniCPM5-1B-Base",
+    "commit": "777abd79fbb0d0d60c7c7b6d69d3f2c904b2f987",
+    "model_type": "llama",
+    "files": {
+      "chat_template.jinja": "865063bd21a7fa5bc5921afb979bcd7ae6926229e7eed7235a8bf97040e6573c",
+      "config.json": "f6a54013efd621f26dbe94f7258445bfbf587cd323b5f6f2411d22dcecc4ef7d",
+      "generation_config.json": "a418639700a3026691aaa8c4ee4a38a83f380c6d24164a8fdd60a29af80b4fcd",
+      "model-00000-of-00001.safetensors": "bcf629379a6f5f5e18e9ec637a0e054de7f14e311a66b3d9b0932d06ec487f0e",
+      "model.safetensors.index.json": "1b2eaa65742b9cadec7a95d65d8533208d6294b1952ee3450af30b6aa4b3f298",
+      "special_tokens_map.json": "82d96d7a9e6ced037f12394b7ea6a5b02e6ca87e0d11edaa8d60d9be857ce7db",
+      "tokenizer.json": "3e065a558a034185fe299917b398685c1facd0169a9eea1e629eb30c171fed81",
+      "tokenizer_config.json": "094efb3cf1ff412284cc5945fc99dff58673a912760d04483a04aa1c716f66fd"
+    }
+  },
+  "stream_sha256": "5dfcdbfa117d4ad4fa35aaa9bef950a85c44e530da4a781752dbd976f9947082",
+  "pad": 1,
+  "eval_every": 50,
+  "eval_contract": null,
+  "runtime": "NVIDIA A100-SXM4-40GB",
+  "master_storage": "mmap",
+  "requested_cap_bytes": 22000000000,
+  "code": {
+    "run_plan_a_ablations.py": "c99c03c1d2a4199eeb9604165590d3eee350daa113e9389b82b020f4d7069f19",
+    "run_fjpt.py": "b268eb0ab7b78b9d7411a10242b122fc61b927ebcedc6321583c9ac24393d6a5",
+    "paired_v15_stats.py": "01c104aee09d93be72dcde74858146bc4a43625dc1bc73c6841750537035af76",
+    "filter.py": "8589c9d1798bb576e951c69e1998273b560377db6ac7712e62568eee126854bd",
+    "forage.py": "865bb92b988250076a0ca7c6a9e5283618dc246b2e183dc7faabb0b646074cdb",
+    "metabolism.py": "55c0953aaf66d3d44a4db759fe6d3e237a7e3236d705a603e63a2457eddc097a",
+    "rank_cuda.py": "154e02afd01633ca1d9ab5b1b53e9493a97905354319394359f5e7f42f86b3d0",
+    "runtime.py": "8710c09e2614edb892c240156d3713cdc48fa33fad3d4e2ef4b6cd9681f9f9be",
+    "storage.py": "5b073882665f5d9c845fc5b0228b170938a5a2cfaa37b6779a09dfe39d15ade7",
+    "stream.py": "1e37c6291b2b4e2e8cc26548dace611cb61b6066097dcf867547b9db5c64ff77",
+    "wave.py": "d2dd95dfafddc91070a43dec3759a0d026078f9908d4cccedee5f7f0eb4e5683"
+  },
+  "torch": "2.14.1+cu130",
+  "transformers": "5.23.0"
+}

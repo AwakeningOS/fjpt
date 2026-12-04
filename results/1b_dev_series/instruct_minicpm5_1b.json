@@ -1,0 +1,125 @@
+{
+  "model_key": "instruct",
+  "label": "MiniCPM5-1B (Instruct)",
+  "dtype": "bf16",
+  "wall_sec": 395.95,
+  "peak_vram_gib": 3.366,
+  "completed_jst": "2026-11-27T09:23:07.317527+09:00",
+  "benchmarks": {
+    "arc_easy": {
+      "acc": 0.66709,
+      "acc_norm": 0.63342,
+      "correct_raw": 1585,
+      "correct_norm": 1505,
+      "total": 2376
+    },
+    "arc_challenge": {
+      "acc": 0.33874,
+      "acc_norm": 0.3814,
+      "correct_raw": 397,
+      "correct_norm": 447,
+      "total": 1172
+    },
+    "openbookqa": {
+      "acc": 0.226,
+      "acc_norm": 0.334,
+      "correct_raw": 113,
+      "correct_norm": 167,
+      "total": 500
+    },
+    "hellaswag": {
+      "acc": 0.38429,
+      "acc_norm": 0.48755,
+      "correct_raw": 3859,
+      "correct_norm": 4896,
+      "total": 10042
+    },
+    "winogrande": {
+      "acc": 0.56275,
+      "correct": 713,
+      "total": 1267
+    },
+    "boolq": {
+      "acc": 0.72446,
+      "correct": 2369,
+      "total": 3270
+    },
+    "mmlu": {
+      "acc": 0.53269,
+      "correct": 7480,
+      "total": 14042,
+      "categories": {
+        "Humanities": {
+          "acc": 0.46929,
+          "correct": 2208,
+          "total": 4705
+        },
+        "Other": {
+          "acc": 0.6169,
+          "correct": 2000,
+          "total": 3242
+        },
+        "STEM": {
+          "acc": 0.45792,
+          "correct": 1382,
+          "total": 3018
+        },
+        "Social_Sciences": {
+          "acc": 0.61423,
+          "correct": 1890,
+          "total": 3077
+        }
+      }
+    },
+    "lambada": {
+      "acc": 0.37046,
+      "correct": 1909,
+      "total": 5153,
+      "word_nll": 3.26778,
+      "word_ppl": 26.2529
+    },
+    "blimp": {
+      "acc": 0.76866,
+      "correct": 515,
+      "total": 670
+    },
+    "wikitext103": {
+      "nll": 3.18088,
+      "ppl": 24.0678,
+      "tokens": 252303
+    },
+    "gsm8k": {
+      "acc": 0.43,
+      "correct": 86,
+      "total": 200
+    }
+  },
+  "routec_held_fp32": {
+    "macro_logq": -0.87528,
+    "macro_acc": 0.54635,
+    "grammar": -0.04549,
+    "natural_nll": 3.72403,
+    "family": {
+      "CommonsenseQA": [
+        -1.340890001326947,
+        0.4722222222222222
+      ],
+      "SciFact": [
+        -0.7156096425341015,
+        0.3333333333333333
+      ],
+      "CosmosQA": [
+        -0.9275063869755817,
+        0.6067527308838127
+      ],
+      "reversible_strip": [
+        -0.874998965048392,
+        0.5694444444444444
+      ],
+      "digit_lock": [
+        -0.5173792601101399,
+        0.75
+      ]
+    }
+  }
+}

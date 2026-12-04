@@ -1,0 +1,533 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\emergencystretch=1.5em
+
+\title{\textbf{Forward-Only Post-Training of Large Language Models\\via Online Jacobian Estimation}}
+
+\author{
+  Yusuke Maeda\\
+  \texttt{https://github.com/AwakeningOS/fjpt}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Standard post-training of large language models (LLMs) relies on error backpropagation and first-order optimizers, which require storing intermediate activation graphs across all layers and can induce substantial perplexity degradation---often termed the \emph{alignment tax}---on general text distributions. Zeroth-order (ZO) methods eliminate backpropagation by evaluating perturbed forward passes, yet struggle to assign structured credit across hundreds of internal projections in multi-billion-parameter backbones without automatic differentiation. We introduce \textbf{Forward Jacobian Post-Training (FJPT)}, a forward-only post-training algorithm that updates internal linear projections of a pretrained causal language model using exclusively standard \texttt{inference\_mode} forward passes, with zero automatic differentiation, zero backpropagation, and zero adapter parameters at inference. At each step, FJPT partitions 24 source-matched examples into disjoint \emph{propose} and \emph{verify} batches, evaluates three QR-orthogonalized rank-1 antithetic finite-difference probes alongside one layer-trusted rank-$K$ ($K \le 128$) candidate constructed from analytically computed output-head errors and hooked layer inputs, and solves a trace-regularized FP64 Cholesky ridge system online to learn a diagonal-in-time \emph{effective Jacobian surrogate} for each internal projection. Combined with outside-normalization layer trust, leave-one-out Wiener step shrinkage, variance-regularized context correction, a BFloat16-motivated probe-radius floor, cosine trust-region annealing, and bit-identical disk-backed \texttt{mmap} FP32 master weights, FJPT operates across diverse sequence-mixing backbones without architecture-specific code. Evaluated on a 13-gram decontaminated 29-source balanced corpus ($\sim 12$\,M training tokens; $\sim 61$\,M forward-pass tokens) under a unified 11-benchmark suite, FJPT improves the 7-task external macro-average on \texttt{MiniCPM5-1B-Base} across two seeds ($51.52\% \to 51.89\% \pm 0.13\%$ at 3k steps; Seed~2 $+0.46$\,pt, $p_{\text{boot}} = 0.039$, pooled McNemar $p = 7.0 \times 10^{-6}$; MMLU $+1.82$ to $+2.22$\,pt, $p < 10^{-6}$) and on \texttt{IFM/K2-Horizon-3.7B} ($+0.30$\,pt at 1k / $+0.29$\,pt at 3k), while achieving $+0.09$\,pt at 2k steps ($-0.06$\,pt at 3k) on the hybrid Gated DeltaNet backbone \texttt{Qwen3.5-4B-Base} and limiting WikiText-103 perplexity drift to $+3.3\%$--$+6.1\%$ across all three scales. Oracle backpropagation diagnostics and controlled 3,000-step subtractive ablations on 1B show that online Jacobian surrogates achieve $16.8\times$ stronger global gradient cosine than fixed random feedback ($r = +0.707$ between unsupervised layer trust and true per-layer gradient alignment) and are causally required for MMLU knowledge gains ($+1.82$--$+2.69$\,pt vs.\ $+0.49$\,pt without $B_m$, $p \le 1.2 \times 10^{-5}$), while revealing a linear-readout vs.\ nonlinear-pathway credit-assignment asymmetry that bounds generative reasoning gains.
+\end{abstract}
+
+\section{Introduction}
+
+Post-training adapts a pretrained causal language model to downstream reasoning, question answering, and instruction tasks, yet conventional supervised fine-tuning (SFT) and reinforcement learning (RL) carry two structural costs. First, error backpropagation must retain forward activations across every layer to construct the backward computation graph, inflating memory well beyond inference requirements and preventing adaptation on inference-only runtimes. Even when trainable parameters are restricted via LoRA~\cite{hu2022lora} or gradient low-rank projection such as GaLore~\cite{zhao2024galore}, gradients must still propagate backward through the backbone. Second, aggressive first-order updates on specialized post-training distributions frequently degrade general next-token calibration and raw in-context completion---a phenomenon widely studied as the \emph{alignment tax}~\cite{ouyang2022training,kirk2024understanding}.
+
+Zeroth-order (ZO) optimization removes backpropagation by estimating directional derivatives from function evaluations~\cite{spall1992multivariate,nesterov2017random}. MeZO~\cite{malladi2023fine} demonstrated that seeded in-place Gaussian perturbations fine-tune LLMs within inference memory budgets, inspiring recent low-rank and activation-guided ZO methods including LOZO~\cite{chen2025lozo}, SubZero~\cite{yu2025subzero}, AGZO~\cite{lin2026agzo}, and LOZO+~\cite{fang2026lozoplus}. While restricting perturbations to low-rank matrices or layer input activation subspaces substantially reduces search variance compared with isotropic Gaussian noise, existing ZO methods still treat the loss as a scalar black box: they discard the rich vector-valued error signal analytically available at the causal LM output head and do not persist learned layer-to-output credit-assignment operators across steps. Conversely, recent feedback-learning methods such as GrAPE~\cite{caillon2026grape} calibrate layer-wise feedback matrices using forward-mode Jacobian-vector products (JVPs) supplemented by periodic backpropagation anchor steps, still requiring automatic differentiation and intermittent backward passes.
+
+In standard causal language model inference, the vocabulary head $W_{\text{head}} \in \mathbb{R}^{V \times d}$ maps final hidden states $h_r \in \mathbb{R}^d$ linearly to logits. Thus, the analytical output-head gradient $e_r = \partial \mathcal{L}_r / \partial h_r \in \mathbb{R}^d$ at every response token is computable directly from forward probabilities without backpropagating through any internal block, while forward hooks on internal linear projections $y_m = x_m W_m^\top$ expose token-aligned inputs $x_m$. What remains unknown in a purely forward-only regime is how perturbations at each internal projection $m$ propagate to final hidden states within the active output-error subspace.
+
+We propose \textbf{Forward Jacobian Post-Training (FJPT)}, which estimates a persistent, low-rank \emph{effective Jacobian surrogate} $B_m \in \mathbb{R}^{d_{\text{out},m} \times K}$ online from antithetic finite-difference forward passes and uses it to synthesize layer-trusted rank-$K$ updates directly in host weights. To prevent terminology ambiguity, we emphasize that \emph{FJPT uses neither forward-mode automatic differentiation (dual numbers / JVPs) nor error backpropagation}. Every step executes 10 standard \texttt{torch.inference\_mode()} forward passes on an unmodified Hugging Face \texttt{CausalLM} (one propose pass, one baseline verify pass, and four $\pm \alpha_t$ antithetic trial pairs) and exports updated weights as a standard BFloat16 model with zero inference-time adapters.
+
+Iterating from an initial rank-1 prototype on \texttt{MiniCPM5-1B-Base} uncovered four failure modes in multi-thousand-step forward-only post-training: (i) \emph{same-batch self-overlap leakage} when rank-$K$ candidates are constructed and judged on the same examples; (ii) \emph{normalization erasure of layer confidence} when unit-RMS normalization is applied after multiplying by layer trust; (iii) \emph{BFloat16 perturbation underflow} when adaptive schedules shrink the probe radius $\alpha_t$ deep into BFloat16 rounding noise; and (iv) \emph{source skew and late-stage constant-trust drift} under unbalanced multi-task banks. Addressing these challenges, our contributions are:
+\begin{itemize}
+  \item \textbf{Inference-only online credit assignment}: We formulate FJPT around a diagonal-in-time effective Jacobian surrogate estimated online via trace-regularized FP64 Cholesky ridge regression over QR-orthogonalized rank-1 antithetic probes on disjoint verification batches, paired with Oja subspace transport and non-expansive Gershgorin probe-overlap scaling.
+  \item \textbf{Conservative, zero-adapter composite update control}: We combine outside-normal\-ization layer trust scaling, leave-one-out Wiener shrinkage, variance-regularized context correction, a BFloat16-motivated probe-radius floor, cosine trust-region annealing, and bit-exact disk-backed \texttt{mmap} FP32 master storage.
+  \item \textbf{Multi-scale evaluation, oracle gradient diagnostics, and causal ablations}: Across \path{MiniCPM5-1B-Base} (1B Dense), \path{IFM/K2-Horizon-3.7B} (3.7B Dense), and \path{Qwen3.5-4B-Base} (4B Hybrid Gated DeltaNet + Attention) on a decontaminated 29-source corpus and unified 11-benchmark suite, we demonstrate architecture-agnostic forward-only adaptation with minimal perplexity drift ($+3.3\%$--$+6.1\%$), and pair these runs on 1B with oracle backpropagation alignment diagnostics, two-seed replication, paired item-level statistical tests, 22\,GB \texttt{mmap} profiling, and single-factor subtractive ablations isolating the exact causal role of learned Jacobians versus trust-region filtering.
+\end{itemize}
+
+\section{Related Work}
+
+\paragraph{Zeroth-Order Fine-Tuning in Structured and Activation Subspaces.}
+Classical SPSA~\cite{spall1992multivariate} and Gaussian smoothing~\cite{nesterov2017random} suffer variance scaling linearly with ambient parameter dimension, which MeZO~\cite{malladi2023fine} mitigated in memory---though not in sample variance---via seeded in-place perturbations. Recent ZO algorithms exploit low-rank and activation structure: LOZO~\cite{chen2025lozo} restricts perturbations to random low-rank factors with low-memory momentum; SubZero~\cite{yu2025subzero} applies layer-wise random low-rank subspace perturbations; LOZO+~\cite{fang2026lozoplus} selects low-rank subspaces greedily from scalar loss feedback; and AGZO~\cite{lin2026agzo} constrains linear-layer ZO perturbations to the subspace spanned by forward input activations. (By contrast, GaLore~\cite{zhao2024galore} projects \emph{backpropagated} gradients onto low-rank subspaces and still requires full backward passes.) While AGZO leverages the right-hand input subspace $x_m$ of linear layers, it still relies on scalar loss differences to probe output directions. FJPT jointly exploits layer input activations $x_m$ on the right and analytically computed output-head error vectors $e_r$ mapped through online-learned surrogates $B_m$ on the left, persisting credit-assignment structure across optimization steps.
+
+\paragraph{Forward Gradients, Feedback Alignment, and Learned Credit Assignment.}
+Alternatives to backpropagation include Feedback Alignment~\cite{lillicrap2016random}, Direct Feedback Alignment (DFA)~\cite{nokland2016direct}, forward-gradient activation perturbations with local losses~\cite{ren2023scaling,fournier2023can}, and the Forward-Forward algorithm~\cite{hinton2022forward}. Standard DFA projects output errors through fixed random matrices, which fail to align with true Jacobians in deep pretrained Transformers; Lee and Lee~\cite{lee2026feedback} recently proposed Feedback-Weight Matching to stabilize DFA during fine-tuning by aligning weight dynamics with fixed feedback pathways. Closer to our approach, Lansdell et al.~\cite{lansdell2020learning} proposed learning feedback weights from repeated perturbations, and \textbf{GrAPE}~\cite{caillon2026grape} scales DFA to modern architectures by calibrating feedback matrices online via rank-1 forward-mode JVPs combined with infrequent backpropagation anchor steps to curb deep-layer drift. Table~\ref{tab:related_comparison} contrasts FJPT with MeZO, AGZO, and GrAPE: FJPT eliminates both forward-mode AD (dual-number JVP support, which is unavailable in many custom fused inference kernels) and periodic backpropagation entirely, relying instead on simultaneous multi-layer antithetic finite differences unmixed via FP64 ridge regression and safeguarded on disjoint verification batches.
+
+\begin{table}[t]
+\centering
+\caption{Conceptual comparison with representative backpropagation-free and hybrid credit-assignment methods.}
+\label{tab:related_comparison}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Method & AutoDiff / JVP & Backprop & Uses Analytical $e_r$ \& $x_m$ & Persistent Learned $B_m$ & Pretrained LLM Scale \\
+\midrule
+MeZO~\cite{malladi2023fine} & None & None & No (scalar loss only) & No & Up to 66B \\
+LOZO~\cite{chen2025lozo} / LOZO+~\cite{fang2026lozoplus} & None & None & No (low-rank scalar ZO) & No & Up to 13B \\
+AGZO~\cite{lin2026agzo} & None & None & Right input $x_m$ only & No & Up to 13B \\
+GrAPE~\cite{caillon2026grape} & Forward-mode JVP & Periodic anchor BP & Yes & Yes (cosine loss) & Vision / LM pretrain \\
+\textbf{FJPT (Ours)} & \textbf{None} & \textbf{None} & \textbf{Yes ($e_r$, $x_m$, ridge $B_m$)} & \textbf{Yes (FP64 ridge)} & \textbf{1B--4B Dense \& DeltaNet} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Alignment Tax and Conservative Post-Training.}
+Backpropagation SFT and RLHF substantially improve instruction following and multi-step math~\cite{ouyang2022training}, yet often induce marked perplexity inflation and forgetting on raw completion benchmarks~\cite{kirk2024understanding}. FJPT targets conservative post-training: by explicitly regularizing context NLL and anchor forward KL divergence within an annealed trust region, it refines base-model capabilities while keeping general text perplexity close to the pretrained checkpoint.
+
+\section{Method: Forward Jacobian Post-Training (FJPT)}
+
+\subsection{Architecture Hooks and Analytical Output-Head Gradients}
+Let $f_\theta$ be a pretrained causal language model in BFloat16 inference mode (\texttt{eval()}, \path{requires_grad=False}). We freeze embeddings, normalization layers, and the output head $W_{\text{head}} \in \mathbb{R}^{V \times d}$, and attach forward hooks to all $M$ unique internal 2D linear projections $\{W_m \in \mathbb{R}^{d_{\text{out},m} \times d_{\text{in},m}}\}_{m=1}^M$ (\texttt{nn.Linear} and \texttt{Conv1D}, excluding weights tied to $W_{\text{head}}$). Each matrix stores a fixed RMS scale
+\begin{equation}
+  s_m = \max\!\left(\frac{\|W_m^{(0)}\|_F}{\sqrt{d_{\text{out},m}\, d_{\text{in},m}}},\; 10^{-8}\right)
+\end{equation}
+and an IEEE-754 single-precision (FP32) master copy $W_m^{\text{master}}$ so small accepted updates accumulate at FP32 precision before casting back to BFloat16 host weights.
+
+Each example $(u_1, \dots, u_L)$ has a prompt-continuation cut $1 \le c < L$ separating \emph{context} targets $\{1,\dots,c-1\}$ from \emph{response} targets $\{c,\dots,L-1\}$. Intercepting final hidden states $H \in \mathbb{R}^{B \times L \times d}$ before $W_{\text{head}}$, FJPT evaluates log-probabilities and output-head gradients in chunks of $C_{\text{lm}} = 128$ tokens. For response token $r$ with hidden state $h_r \in \mathbb{R}^d$ (row-vector convention), target $y_r$, logits $z_r = h_r W_{\text{head}}^\top$ (or $c_{\text{cap}}\tanh(z_r/c_{\text{cap}})$ under logit softcapping), and probabilities $p_r = \operatorname{softmax}(z_r)$, the analytically computed output-head gradient is
+\begin{equation}
+  e_r = \frac{\partial \mathcal{L}_r}{\partial h_r} = \big((p_r - \bm{1}_{y_r}) \odot \psi_r\big) W_{\text{head}} \in \mathbb{R}^d,
+  \label{eq:head_error}
+\end{equation}
+where $\psi_r = \bm{1}$ (or $1 - (z_r / c_{\text{cap}})^2$ if softcapped). In implementation, $(p_r - \bm{1}_{y_r})$ is projected through $W_{\text{head}}$ in host BFloat16 precision and accumulated into FP32, requiring zero backward passes through internal blocks.
+
+\subsection{Offline Decontamination vs.\ Online Source-Matched Propose--Verify Split}
+We distinguish two separate disjointness mechanisms. First, \emph{offline benchmark decontamination} removes any training candidate with exact or 13-word overlap against 33 evaluation/validation splits prior to training (Section~\ref{sec:setup}). Second, \emph{online propose--verify splitting} prevents within-step finite-difference overfitting: at step $t$, our deterministic sampler cycles 1:1 round-robin across all $S = 29$ banks to draw $2B = 24$ examples ($B = 12$ pairs), placing one example per pair in $\mathcal{B}_{\text{prop}}$ and one disjoint example from the same bank in $\mathcal{B}_{\text{ver}}$ ($\mathcal{B}_{\text{prop}} \cap \mathcal{B}_{\text{ver}} = \emptyset$), with BoolQ pairs balanced strictly 1 \texttt{Yes} / 1 \texttt{No}. Phase 1 (\textbf{Propose}) runs 1 forward pass on $\mathcal{B}_{\text{prop}}$ to construct candidate directions; Phase 2 (\textbf{Verify}) runs 1 baseline pass plus $4 \times 2$ antithetic passes on $\mathcal{B}_{\text{ver}}$ to update Jacobian surrogates and compute trust-region step multipliers.
+
+\subsection{Orthogonalized Probes, Layer-Trusted Rank-\texorpdfstring{$K$}{K} Candidate, and Rank-1 Fallback}
+FJPT maintains an orthonormal basis $Q_{\text{top}} \in \mathbb{R}^{d \times K}$ ($K = \min(d, 128)$) for the dominant output-error subspace, effective Jacobian surrogate tables $B_m \in \mathbb{R}^{d_{\text{out},m} \times K}$ (initialized to zero), layer confidences $\tau_m \in \mathbb{R}$, and channel confidences $\nu \in \mathbb{R}^K$. On $\mathcal{B}_{\text{prop}}$, response errors are scaled by per-example baseline response NLL and correlated with deduplicated layer inputs $x_{m,r}$:
+\begin{equation}
+  z_r^{\text{rel}} = \frac{e_r}{\max(\mathrm{NLL}_{\text{resp}}(b(r)),\, 0.5)}\, Q_{\text{top}} \in \mathbb{R}^K, \qquad
+  C_m = \sum_{r \in \mathcal{R}_{\text{prop}}} \frac{1}{B\, |\mathcal{R}_{b(r)}|} (z_r^{\text{rel}})^\top x_{m,r} \in \mathbb{R}^{K \times d_{\text{in},m}}.
+  \label{eq:prop_corr}
+\end{equation}
+A lightweight \textbf{Subspace Proposal Filter} ($D_f = 16$ over concatenated activation summaries) computes parameter-group difficulty contrasts and curvature-normalized step gates $\propto \sqrt{(u + \epsilon_u)/(s + \epsilon_s)}$ from historical utility and KL curvature. FJPT then constructs $W = 4$ directions per matrix $m$:
+\begin{itemize}
+  \item \textbf{Directions $w \in \{1, 2, 3\}$ (QR-Orthogonalized Rank-1 Identification Probes)}: Row/column probe vectors $(a_{w,m}, b_{w,m})$ blend difficulty contrast, prior accepted response memory, orthogonal exploration noise, and (for rows) the surrogate descent vector weighted by clamped confidence $\beta_m = \operatorname{clip}(\tau_m, 0, 0.85)$. Column vectors $\{b_{w,m}\}_{m \in \mathcal{G}}$ across sibling matrices sharing an input tensor $\mathcal{G}$ (e.g., \texttt{q/k/v}, \texttt{gate/up}) are QR-orthogonalized per probe, and row vectors $\{a_{1,m}, a_{2,m}, a_{3,m}\}$ within each matrix are QR-orthogonalized across the three probes while preserving RMS norm.
+  \item \textbf{Direction $w = 4$ (Layer-Trusted Rank-$K$ Candidate with Rank-1 Fallback)}: Let $\mathcal{A} = \{k : v_k > 10^{-4}\}$ be the active subspace channels where $v_k = \operatorname{clip}(\nu_k, 0, 1)$. When $t > 1$, $\mathcal{A} \neq \emptyset$, and at least one matrix has $\beta_m > 0$ (active rank-$K$ regime, $\mathcal{E}_{K} = 1$), matrix $m$ forms
+  \begin{equation}
+    \tilde{U}_m = -g_{4,\text{row},m} \odot \big(B_{m,:,\mathcal{A}} \operatorname{diag}(v_{\mathcal{A}})\big), \qquad
+    \tilde{V}_m = g_{4,\text{col},m} \odot C_{m,\mathcal{A},:},
+  \end{equation}
+  normalizes $\tilde{U}_m \tilde{V}_m$ to unit entrywise RMS $(\bar{U}_m, \bar{V}_m)$ via $|\mathcal{A}| \times |\mathcal{A}|$ Gram matrices, zeroes $(a_{4,m}, b_{4,m})$, and applies relative layer trust \emph{outside} normalization:
+  \begin{equation}
+  \begin{aligned}
+    \gamma_m &= \mathbb{I}[\beta_m > 0] \cdot \min\!\left(2.0,\; \frac{\beta_m}{\max\!\big(0.25,\, \operatorname{rms}(\{\beta_j : \beta_j > 0\})\big)}\right), \\
+    (\hat{U}_m, \hat{V}_m) &= \big(\sqrt{\gamma_m}\bar{U}_m,\, \sqrt{\gamma_m}\bar{V}_m\big).
+  \end{aligned}
+  \label{eq:layer_trust}
+  \end{equation}
+  At step $t = 1$ (when $B_m = 0$) or whenever no active trusted channel/layer exists ($\mathcal{E}_{K} = 0$), direction $w=4$ automatically falls back to a fourth rank-1 Subspace Proposal Filter candidate $(a_{4,m}, b_{4,m})$ with $\hat{U}_m = 0, \hat{V}_m = 0$.
+\end{itemize}
+During verification trial $(w, \sigma)$ ($\sigma \in \{+1, -1\}$), forward hooks perturb outputs dynamically:
+\begin{equation}
+  y_m^{(w,\sigma)}(x) = x W_m^\top + \sigma s_m \alpha_t \Big[(x b_{w,m}^\top) a_{w,m} + \mathbb{I}[w=4 \wedge \mathcal{E}_{K}=1]\, (x \hat{V}_m^\top) \hat{U}_m^\top\Big].
+  \label{eq:hook_perturbation}
+\end{equation}
+
+\subsection{Effective Jacobian Surrogate and Regularized Cross-Layer Ridge Unmixing}
+In a causal sequence model with attention or recurrent Gated DeltaNet mixing, perturbing layer $m$'s output by $\delta y_{m,s}$ at token position $s$ affects final hidden states $h_r$ at all subsequent positions $r \ge s$. Under row-vector convention, the exact first-order expansion projected onto $Q_{\text{top}}$ is
+\begin{equation}
+  \delta h_r Q_{\text{top}} = \sum_{m=1}^M \sum_{s \le r} \delta y_{m,s}\, J_{m,s \to r}\, Q_{\text{top}} + \mathcal{O}(\|\delta y\|^2), \qquad J_{m,s \to r} = \frac{\partial h_r}{\partial y_{m,s}} \in \mathbb{R}^{d_{\text{out},m} \times d}.
+  \label{eq:exact_causal_jac}
+\end{equation}
+Explicitly parameterizing $J_{m,s \to r}$ across all token pairs $(s, r)$ and input contexts is intractable. FJPT therefore approximates Eq.~\eqref{eq:exact_causal_jac} with a position-shared, \textbf{diagonal-in-time effective Jacobian surrogate} $J_{m,s \to r} Q_{\text{top}} \approx \delta_{s,r} B_m$, treating off-diagonal cross-token propagation ($s < r$) and context-dependent Jacobian variation as unmodeled residual terms $\varepsilon_{w,r}$:
+\begin{equation}
+  Y_{w,r} = \frac{h_{w,+,r} - h_{w,-,r}}{2\alpha_t}\, Q_{\text{top}} = \sum_{m=1}^M \tilde{P}_{w,r,m}\, (\hat{a}_{w,m} B_m) + \varepsilon_{w,r},
+  \label{eq:surrogate_model}
+\end{equation}
+where $w \in \{1,2,3\}$, $\hat{a}_{w,m} = a_{w,m} / \|a_{w,m}\|_2$, and $\tilde{P}_{w,r,m} = \|a_{w,m}\|_2\, s_m (b_{w,m} x_{m,r}^\top)$ forms the verification design matrix $\tilde{P}_w \in \mathbb{R}^{N_{\text{ver}} \times M}$ over the $N_{\text{ver}}$ response tokens in $\mathcal{B}_{\text{ver}}$. Thus $B_m$ is not an exact input-invariant partial derivative, but an online linear surrogate capturing the expected same-token sensitivity of $h_r Q_{\text{top}}$ to $y_{m,r}$ under the training distribution.
+
+Because all $M$ projections are perturbed simultaneously, estimating $\tilde{D}_{w,m} = \hat{a}_{w,m} B_m$ from $Y_w$ requires solving a coupled linear inverse problem with potentially ill-conditioned Gram matrix $G_w = \tilde{P}_w^\top \tilde{P}_w$. FJPT stabilizes this system in FP64 via Cholesky factorization with trace-scaled ridge regularization:
+\begin{equation}
+  \big(G_w + \lambda_w I_M\big) \begin{bmatrix} \hat{D}_{w,\text{obs}} & \Delta \hat{D}_w \end{bmatrix}
+  = \tilde{P}_w^\top \begin{bmatrix} Y_w & Y_w - \tilde{P}_w \tilde{D}_w \end{bmatrix},
+  \qquad \lambda_w = \max\!\left(\frac{\operatorname{tr}(G_w)}{N_{\text{ver}}},\; 10^{-8}\right).
+  \label{eq:ridge_unmix}
+\end{equation}
+Note that Eq.~\eqref{eq:ridge_unmix} yields a biased shrinkage estimator---even if $Y_w = \tilde{P}_w D_w^*$ held noiselessly, $\hat{D}_{w,\text{obs}} = (G_w + \lambda_w I_M)^{-1} G_w D_w^* \neq D_w^*$ along weakly excited singular directions of $\tilde{P}_w$. FP64 arithmetic prevents catastrophic cancellation during Gram assembly and triangular solves, while ridge shrinkage conservatively damps poorly identifiable cross-layer modes rather than guaranteeing exact unmixing.
+
+Each matrix updates $B_m$ using Gershgorin row-sum scaling $\omega_{w,m} = \max\!\big(1,\, \sum_{w'=1}^3 |\hat{a}_{w,m} \hat{a}_{w',m}^\top|\big)$:
+\begin{equation}
+  B_m \leftarrow B_m + \sum_{w=1}^3 \frac{\hat{a}_{w,m}^\top}{\omega_{w,m}}\, \Delta \hat{D}_{w,m},
+\end{equation}
+which provides unit gain when probes are mutually orthogonal and is non-expansive (spectral norm $\le 1$) under probe collinearity. Layer confidence $\tau_m$ updates via EMA ($\eta_{\text{fb}} = 1/\min(t, 16)$) toward the projection-weighted cosine similarity between $\tilde{D}_{w,m}$ and $\hat{D}_{w,\text{obs},m}$; channel confidence $\nu_k$ tracks column-wise cosine alignment between $\tilde{P}\tilde{D}$ and $Y$. We monitor active subspace dispersion via the participation ratio $R_{\text{eff}} = (\sum_{k=1}^K v_k)^2 / \sum_{k=1}^K v_k^2$ alongside absolute channel alignment, since $R_{\text{eff}}$ is scale-invariant and measures channel spread rather than magnitude. Finally, $Q_{\text{top}}$ takes a Riemannian Oja step on unit-normalized verification errors, and $(B_m, \tau_m, \nu)$ are transported by $O = Q_{\text{top}}^\top Q_{\text{top}}^{\text{new}}$ with movement decay $\exp(-\|\alpha_t \bm{c}_t\|_1)$.
+
+\subsection{Composite Trust-Region Update, Variance-Regularized Context Correction, and Storage}
+Each trial $(w, \sigma)$ on $\mathcal{B}_{\text{ver}}$ is scored per example $b \in \{1,\dots,B\}$ by relative NLL improvement minus anchor forward KL divergence ($w_{\text{ctx}} = 0.25$, $w_{\text{kl}} = 0.35$):
+\begin{equation}
+  g_{w,\sigma,b} = \Delta \mathrm{NLL}_{\text{resp},b}^{\text{rel}} + w_{\text{ctx}} \Delta \mathrm{NLL}_{\text{ctx},b}^{\text{rel}} - w_{\text{kl}} D_{\mathrm{KL}}\!\big(p_{0,b} \,\|\, p_{w,\sigma,b}\big),
+  \quad
+  \Delta \mathrm{NLL}_b^{\text{rel}} = \frac{\mathrm{NLL}_{0,b} - \mathrm{NLL}_{w,\sigma,b}}{\max(\mathrm{NLL}_{0,b},\, 0.5)}.
+  \label{eq:objective}
+\end{equation}
+From odd slopes $\delta_{w,b} = (g_{w,+,b} - g_{w,-,b})/2$ (mean $\bar{g}_w$) and diagonal curvature estimates $\bar{\kappa}_w$, leave-one-out (LOO) cross-validation across the $B=12$ examples yields Wiener shrinkage $\eta_{\text{opt}} \in [0, 1]$ and raw multipliers $c_w^{\text{raw}} = \eta_{\text{opt}} \frac{\bar{g}_w^2}{\bar{g}_w^2 + \mathrm{SE}^2(\delta_w)} L(t) \tanh\!\big(\frac{\bar{g}_w}{L(t)\bar{\kappa}_w}\big)$.
+
+\paragraph{Variance-Regularized Context Correction.}
+Let $\bar{\bm{s}}_{\text{ctx}} \in \mathbb{R}^4$ be the batch-mean context NLL slope across the 4 directions and $\sigma_{\text{ctx}}^2 = \frac{1}{B}\sum_{w=1}^4 \operatorname{Var}_b(\delta_{\text{ctx},w})$ its estimation variance. Rather than a hard orthogonal projection (which would overreact to noisy context slopes), FJPT applies soft variance-regularized attenuation whenever $\bm{c}^{\text{raw}\top}\bar{\bm{s}}_{\text{ctx}} < 0$:
+\begin{equation}
+  \tilde{\bm{c}} = \bm{c}^{\text{raw}} - \frac{\min(\bm{c}^{\text{raw}\top}\bar{\bm{s}}_{\text{ctx}},\, 0)}{\|\bar{\bm{s}}_{\text{ctx}}\|_2^2 + \sigma_{\text{ctx}}^2}\, \bar{\bm{s}}_{\text{ctx}},
+  \qquad
+  \tilde{\bm{c}}^\top \bar{\bm{s}}_{\text{ctx}} = (\bm{c}^{\text{raw}\top}\bar{\bm{s}}_{\text{ctx}}) \frac{\sigma_{\text{ctx}}^2}{\|\bar{\bm{s}}_{\text{ctx}}\|_2^2 + \sigma_{\text{ctx}}^2},
+  \label{eq:context_corr}
+\end{equation}
+followed by global $\ell_1$ trust-region scaling $\bm{c}_t = \tilde{\bm{c}} / \max(1, \|\tilde{\bm{c}}\|_1 / L(t))$. Importantly, FJPT installs the composite update $\Delta W_m = s_m \alpha_t \sum_{w=1}^4 c_{t,w} D_{w,m}$ directly from these individual-direction estimates without a 11th forward pass; unmeasured off-diagonal curvature terms $\frac{\alpha_t^2}{2}\sum_{i \neq j} c_{t,i} c_{t,j} D_i^\top H D_j$ are bounded implicitly by the $\ell_1$ trust-region cap $L(t)$ and KL curvature floor.
+
+\paragraph{Heuristic BFloat16 Probe Floor, Cosine Annealing, and \texttt{mmap} Masters.}
+The probe radius updates via $\alpha_{t+1} = \max\!\big(\alpha_{\min},\, \alpha_t \exp(\frac{1 + \text{snr} + \eta_{\text{opt}}}{24}\cdot \rho_{\text{curv}})\big)$ with an empirical BFloat16-motivated floor $\alpha_{\min} = \mathrm{eps}(\text{BF16})/8 = 2^{-10} \approx 9.77 \times 10^{-4}$ chosen to discourage widespread perturbation underflow in BFloat16 forward hooks (though exact per-element survival still depends on activation and output magnitudes), while accepted updates $\alpha_t c_{t,w}$ accumulate at FP32 master precision. Over steps $t \in [2{,}000, 3{,}000]$, $L(t)$ cosine-anneals from $L_{\max} = 2.0$ to $0.5$:
+\begin{equation}
+  L(t) = L_{\max}\!\left[\rho_{\min} + \frac{1 - \rho_{\min}}{2}\!\left(1 + \cos\!\left(\pi \frac{\min(t, T) - t_{\text{start}}}{T - t_{\text{start}}}\right)\right)\right], \qquad t > t_{\text{start}}.
+  \label{eq:annealing}
+\end{equation}
+To avoid holding 14.3--15.1\,GB of FP32 masters on GPU for 3.7B--4B models, FJPT supports mapping each $W_m^{\text{master}}$ to local disk (\texttt{mmap} + \texttt{MADV\_DONTNEED}) with a single single-matrix GPU FP32 staging buffer ($\le 0.25$\,GB), verified on CPU tests to yield bit-identical updates to in-memory masters.
+
+\begin{table}[t]
+\centering
+\small
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{p{0.96\linewidth}}
+\toprule
+\textbf{Algorithm 1: Forward Jacobian Post-Training (FJPT) --- Single Step $t$}\\
+\midrule
+1: \textbf{Propose (1 pass):} Run $f_\theta(\mathcal{B}_{\text{prop}})$ in \texttt{inference\_mode}; compute analytical head errors $e_r$ (Eq.~\ref{eq:head_error}), NLL-scaled subspace errors $z_r^{\text{rel}}$, and deduplicated input correlations $C_m$ (Eq.~\ref{eq:prop_corr}).\\
+2: \textbf{Directions:} Build QR-orthogonalized rank-1 probes $\{(a_{w,m}, b_{w,m})\}_{w=1}^3$; if $\mathcal{E}_{K}=1$, form outside-normalized layer-trusted rank-$K$ candidate $(\hat{U}_m, \hat{V}_m)$ for $w=4$ (Eq.~\ref{eq:layer_trust}), else fall back to rank-1 filter probe.\\
+3: \textbf{Verify (9 passes):} Run baseline $f_\theta(\mathcal{B}_{\text{ver}})$ and $4 \times 2$ antithetic passes $(\pm \alpha_t)$ via hooks (Eq.~\ref{eq:hook_perturbation}).\\
+4: \textbf{Surrogate ridge update:} Compute $Y_w = (H_{w,+} - H_{w,-}) Q_{\text{top}} / (2\alpha_t)$ ($w=1..3$); solve trace-regularized FP64 Cholesky ridge system (Eq.~\ref{eq:ridge_unmix}); update $B_m$ (Gershgorin-scaled), $\tau_m$, $\nu$, and Oja basis $Q_{\text{top}}$.\\
+5: \textbf{Composite trust-region step:} Score $g_{w,\sigma,b}$ (Eq.~\ref{eq:objective}); apply LOO Wiener shrinkage $\eta_{\text{opt}}$, Variance-Regularized Context Correction (Eq.~\ref{eq:context_corr}), and bound $\|\bm{c}_t\|_1 \le L(t)$ (Eq.~\ref{eq:annealing}); update $\alpha_{t+1} \ge \alpha_{\min}$; accumulate composite $\Delta W_m$ in FP32 masters $W_m^{\text{master}}$ and copy to BFloat16 $W_m$.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Decontaminated 29-Source Corpus and Forward Compute Accounting.}
+All FJPT Full runs execute $T = 3{,}000$ steps ($36{,}000$ propose--verify pairs; $\sim 12.0\text{--}12.5$\,M unique training tokens) from a 29-bank multi-task corpus (\texttt{max\_length} $= 384$; $93{,}273$ train rows on 1B/3.7B, $92{,}818$ on 4B; $348$ holdout rows; $1{,}241$--$1{,}242$ pairs per bank; BoolQ 50:50 balanced). Prior to bank construction, all $305{,}351$ candidate rows were screened via NFKC/casefolded \texttt{xxHash3} exact and 13-word n-gram matching against 33 benchmark splits ($141{,}627$ reference items; $7{,}144{,}847$ 13-grams), confirming zero exact or 13-gram overlaps (full upstream SHAs and bank digests in \path{results/main_experiments/CORPUS_PROVENANCE.json} and \path{docs/DATA_PROVENANCE_AND_DECONTAMINATION.md}). Because each step performs 10 forward passes across the 24 examples (1 on $\mathcal{B}_{\text{prop}}$, 9 on $\mathcal{B}_{\text{ver}}$), total forward-pass token volume over 3,000 steps is approximately $5\times$ the unique dataset tokens ($\sim 60\text{--}63$\,M forward tokens; Table~\ref{tab:geometry}). All hyperparameters are identical across models (\texttt{seed} $= 20261129$, $B=12$, $K=128$, $D_f=16$, $\alpha_0 = 2.5 \times 10^{-3}$, $w_{\text{ctx}}=0.25$, $w_{\text{kl}}=0.35$, $L_{\max}=2.0$, $t_{\text{start}}=2{,}000$, $\rho_{\min}=0.25$).
+
+\begin{table}[t]
+\centering
+\caption{Model geometry, hooked (eligible) vs.\ final active Rank-$K$ matrices, unique training tokens vs.\ total forward-pass token volume ($\approx 5\times$), and measured NVIDIA A100-SXM4-80GB runtime telemetry (\texttt{--in-memory-master --probe-batch 4}, excluding benchmark evaluation time).}
+\label{tab:geometry}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+Model (Pinned Commit) & Architecture & Total / Eligible Params & Active Rank-$K$ Mats & Train / Fwd Tokens & Step Time & Wall Time & A100 Peak VRAM \\
+\midrule
+\texttt{MiniCPM5-1B-Base} (\texttt{777abd79}) & Dense Transformer & 1.08B / 0.68B (62.9\%) & 122 / 168 & 12.20M / $\sim$61M & 1.67\,s & 1.39\,h & 8.75\,GB \\
+\texttt{K2-Horizon-3.7B} (\texttt{e81574d7}) & Dense Transformer & 5.06B / 3.77B (74.6\%) & 172 / 252 & 12.04M / $\sim$60M & 4.01\,s & 3.34\,h & 33.57\,GB \\
+\texttt{Qwen3.5-4B-Base} (\texttt{daa9c16f}) & Hybrid Gated DeltaNet & 4.21B / 3.57B (84.9\%) & 144 / 248 & 12.52M / $\sim$63M & 6.25\,s & 5.21\,h & 36.66\,GB \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Models and 11-Benchmark Evaluation Protocol.}
+We evaluate \texttt{openbmb/MiniCPM5-1B-Base} (across two random seeds, single-factor subtractive ablations, progressive development prototypes, and Official Instruct \texttt{ac83f813}), \texttt{IFM/K2-Horizon-3.7B} (\texttt{pretrain\_1100000}, vs.\ Official SFT \texttt{ea391f03} and Official RL \texttt{364e884e}), and hybrid linear/full-attention \texttt{Qwen/Qwen3.5-4B-Base}~\cite{yang2024gated} (vs.\ Official Post-Trained \texttt{851bf6e8}). All 1B/3.7B/4B Base models, official references, FJPT Full checkpoints, and controlled 1B subtractive ablations are scored by the identical unified 11-benchmark BFloat16 evaluation harness (\texttt{data\_sha256: 873833dfd5...}) with full 38,692-item correctness vectors and SHA-256-verified GSM8K generation dumps; earlier 1B development prototypes (\path{results/1b_dev_series/}) share the identical benchmark dataset counts and \texttt{data\_sha256} from the preceding harness revision (where 1B Base scored $51.30\%$ vs.\ $51.52\%$ under the unified evaluation harness). Metrics comprise the \textbf{7-Task External Macro-Average}---ARC-Easy (2,376, byte-norm), ARC-Challenge (1,172, byte-norm), OpenBookQA (500, byte-norm), HellaSwag (10,042, byte-norm), WinoGrande-XL (1,267), BoolQ (3,270), and MMLU (14,042)---plus LAMBADA (5,153), BLiMP (670), WikiText-103 sliding PPL (window 1,024, stride 512), and 4-shot GSM8K (200 items; $0.50$\,pt/item resolution). Paired significance on 1B is evaluated via exact two-sided McNemar tests on individual tasks and pooled items, plus 10,000-resample task-stratified paired bootstrap 95\% confidence intervals for the 7-task macro-average.
+
+\emph{Scope of official reference comparisons:} Official Instruct/SFT/RL checkpoints were trained with different datasets, compute budgets, and chat-oriented objectives, and are evaluated here under uniform unformatted raw completion without chat templates. These comparisons therefore illustrate the distributional shift of standard post-trained releases on raw base-LM tasks rather than a matched-budget optimizer comparison against backpropagation.
+
+\section{Results and Analysis}
+
+\subsection{Development Series and Two-Seed Performance on \texttt{MiniCPM5-1B-Base}}
+
+Table~\ref{tab:1b_ablation} and Figure~\ref{fig:ablation}A trace the progressive 1B development series alongside our unified evaluation baselines and two-seed FJPT Full runs:
+\begin{itemize}
+  \item \textbf{Early prototypes vs.\ stabilized two-seed FJPT Full}: In the development series, \emph{Rank-1 ZO} loses MMLU ($-2.67$\,pt vs.\ dev Base at 1k) and drifts downward over long horizons ($50.39\%$ at 11k), while \emph{+ Unsplit Rank-$K$} spikes at 1k ($52.29\%$) from same-batch self-overlap leakage before collapsing at 3k ($50.94\%$, WT103 PPL $17.70$). Adding disjoint propose--verify splitting, outside-normalization layer trust, and the BFloat16 probe floor (\emph{+ Split PV \& Layer Trust}) arrests the PPL collapse ($15.34$ PPL, $41.99\%$ MMLU at 2k). Incorporating 29-source balancing, BoolQ 50:50 pairing, and cosine annealing, \textbf{FJPT Full} improves over the unified evaluation Base ($51.52\%$) across both seeds (\texttt{seed} $= 20261129$ and $20261130$): Seed~1 reaches \textbf{51.85\%} ($+0.33$\,pt) at 2k steps (MMLU $41.77\%$, $+2.62$\,pt) and \textbf{51.79\%} ($+0.27$\,pt, 95\% CI $[-0.21, +0.76]$, $p_{\text{boot}} = 0.272$; pooled 7-task McNemar $+1{,}951/-1{,}792$, $p = 0.0098$) at 3k steps, while Seed~2 reaches \textbf{51.98\%} at 3k steps ($+0.46$\,pt, 95\% CI $[+0.03, +0.89]$, $p_{\text{boot}} = 0.039$; pooled McNemar $+1{,}775/-1{,}516$, $p = 7.0 \times 10^{-6}$). Across the two seeds at Step 3,000, FJPT Full averages \textbf{51.89\% $\pm$ 0.13\%} (inter-seed $\Delta = 0.19$\,pt, $p_{\text{boot}} = 0.441$) and lifts MMLU to \textbf{41.17\% $\pm$ 0.28\%} ($+1.82$\,pt on Seed~1 and $+2.22$\,pt on Seed~2, both exact McNemar $p < 10^{-6}$), while holding WikiText-103 PPL drift to $+5.0\%$--$+6.1\%$ ($14.02 \to 14.72$--$14.88$, vs.\ $+71.7\%$ to $24.08$ for Official Instruct). At the same time, Seed~1 exhibits a BoolQ yes-bias shift ($66.05\%$, $-2.84$\,pt, $p = 1.6 \times 10^{-4}$; absent in Seed~2 at $68.81\%$, $-0.09$\,pt) and both seeds dip on 200-item 4-shot GSM8K at 3k ($27.00\%$ and $24.50\%$ vs.\ $30.50\%$ Base, $p \ge 0.104$), a trade-off dissected causally in Section~\ref{sec:causal_ablations}.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Unified evaluation baselines, two-seed FJPT Full runs, and progressive development prototypes ($\dagger$: preceding harness revision where Base $= 51.30\%$) on \texttt{MiniCPM5-1B-Base}. Asterisks (*) denote byte-length normalized accuracy; $\downarrow$ indicates lower is better.}
+\label{tab:1b_ablation}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrrrrr}
+\toprule
+Model / Checkpoint & 7-Task Avg & ARC-E* & ARC-C* & OBQA* & Hella* & WinoG & BoolQ & MMLU & LAMBADA & BLiMP & WT103$\downarrow$ & GSM8K \\
+\midrule
+Base (\texttt{777abd79}, Step 0) & 51.52 & 66.46 & 36.86 & 33.60 & 56.86 & 58.80 & 68.90 & 39.15 & 55.33 & 80.00 & 14.02 & 30.50 \\
+Official Instruct (\texttt{ac83f813}) & 52.19 & 63.21 & 38.14 & 33.40 & 48.77 & 56.20 & 72.45 & 53.17 & 36.95 & 76.87 & 24.08 & 43.00 \\
+\midrule
+Dev$^\dagger$: Rank-1 ZO @ 1,000 & 51.64 & 67.47 & 38.22 & 34.80 & 56.92 & 57.30 & 70.09 & 36.70 & 58.82 & 80.15 & 14.57 & 31.00 \\
+Dev$^\dagger$: Rank-1 ZO @ 11,000 & 50.39 & 66.75 & 37.12 & 33.40 & 55.18 & 57.62 & 67.16 & 35.54 & 52.43 & 79.40 & 16.22 & 20.50 \\
+Dev$^\dagger$: + Unsplit Rank-$K$ @ 1,000 & 52.29 & 65.99 & 37.71 & 35.60 & 56.37 & 59.27 & 70.21 & 40.88 & 53.48 & 79.55 & 14.63 & 31.50 \\
+Dev$^\dagger$: + Unsplit Rank-$K$ @ 3,000 & 50.94 & 62.20 & 37.20 & 34.80 & 55.12 & 59.51 & 67.68 & 40.04 & 48.61 & 80.60 & 17.70 & 25.50 \\
+Dev$^\dagger$: + Split PV \& Trust @ 2,000 & 51.46 & 66.54 & 38.82 & 35.20 & 56.43 & 58.72 & 62.54 & 41.99 & 54.71 & 80.15 & 15.34 & 29.00 \\
+Dev$^\dagger$: + Split PV \& Trust @ 4,000 & 51.01 & 66.25 & 38.57 & 35.00 & 56.46 & 58.80 & 62.32 & 39.67 & 53.37 & 80.15 & 15.84 & 27.50 \\
+\midrule
+\textbf{FJPT Full (Seed 1) @ 1,000} & 51.60 & 67.47 & 37.46 & 34.40 & 56.71 & 58.17 & 67.62 & 39.35 & 55.68 & 79.55 & 14.29 & 30.00 \\
+\textbf{FJPT Full (Seed 1) @ 2,000} & 51.85 & 67.00 & 38.05 & 34.20 & 56.45 & 58.48 & 66.97 & \textbf{41.77} & 55.37 & 78.95 & 14.78 & 31.00 \\
+\textbf{FJPT Full (Seed 1) @ 3,000} & 51.79 & \textbf{68.35} & \textbf{38.31} & 34.00 & 56.20 & \textbf{58.64} & 66.05 & 40.97 & \textbf{56.06} & \textbf{79.85} & 14.88 & 27.00 \\
+\textbf{FJPT Full (Seed 2) @ 1,000} & 50.81 & 67.30 & 37.80 & 34.20 & 56.60 & 58.17 & 68.20 & 33.39 & 56.01 & 79.10 & \textbf{14.17} & \textbf{33.50} \\
+\textbf{FJPT Full (Seed 2) @ 2,000} & 51.23 & 67.64 & 38.14 & 33.20 & 56.40 & 58.17 & 67.92 & 37.11 & 55.83 & 79.25 & 14.47 & 27.00 \\
+\textbf{FJPT Full (Seed 2) @ 3,000} & \textbf{51.98} & 67.38 & \textbf{38.31} & 33.40 & 56.02 & 58.56 & \textbf{68.81} & 41.37 & 55.44 & 79.55 & 14.72 & 24.50 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig1_pareto_alignment_tax.pdf}
+  \caption{Downstream 7-Task External Macro-Average versus WikiText-103 perplexity across all three model scales under uniform raw completion. Official SFT/RL/Post-trained checkpoints exhibit substantial perplexity inflation ($+20.1\%$ to $+71.7\%$), whereas FJPT remains tightly anchored to each pretrained base distribution ($+3.3\%$ to $+6.1\%$ PPL change).}
+  \label{fig:pareto}
+\end{figure}
+
+\subsection{Multi-Scale and Hybrid-Architecture Evaluation (3.7B and 4B)}
+
+Table~\ref{tab:scale_results} and Figure~\ref{fig:pareto} report results on \texttt{IFM/K2-Horizon-3.7B} and \texttt{Qwen/Qwen3.5-4B-Base}:
+\begin{itemize}
+  \item \textbf{Dense 3.7B (\texttt{K2-Horizon-3.7B})}: FJPT Full lifts the 7-task average from $66.16\%$ to \textbf{66.47\%} ($+0.30$\,pt exact) at 1k steps and \textbf{66.46\%} ($+0.29$\,pt) at 3k steps, improving ARC-Easy ($+1.60$\,pt), ARC-Challenge ($+1.20$\,pt), BoolQ ($+0.77$\,pt), and BLiMP ($+0.15$\,pt), with GSM8K returning to $75.50\%$ at 3k and WikiText-103 PPL rising by only $+3.8\%$ ($9.23 \to 9.58$). Notably, Official SFT and Official RL substantially expand mathematical reasoning on GSM8K ($87.50\%$ and $88.50\%$), demonstrating capability acquisition beyond FJPT's current conservative regime, yet incur raw-completion regressions on the 7-task average ($64.22\%$ and $64.51\%$, already $-1.94$\,pt and $-1.65$\,pt below Base) and $+24.6\%$--$+28.6\%$ PPL inflation ($11.50$ / $11.87$).
+  \item \textbf{Hybrid Gated DeltaNet 4B (\texttt{Qwen3.5-4B-Base})}: Applied unmodified across interleaved Gated DeltaNet and full-attention blocks, FJPT Full reaches $68.70\%$ ($+0.09$\,pt over Base) at 2k steps (BoolQ $+1.80$\,pt, WinoGrande $+0.39$\,pt, ARC-Challenge $+0.34$\,pt) before settling at $68.55\%$ ($-0.06$\,pt vs.\ Base) at 3k steps, while limiting WikiText-103 PPL drift to $+3.3\%$ ($7.90 \to 8.16$, vs.\ $+20.1\%$ to $9.49$ for Official Post-Trained). Relative to Official \texttt{Qwen3.5-4B} under raw completion, FJPT scores higher on 10 of 11 metrics at steps 1k and 3k, and on 9 of 11 metrics at step 2k (all except MMLU and LAMBADA).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Unified 11-benchmark evaluation on \texttt{IFM/K2-Horizon-3.7B} (Dense 3.7B) and \texttt{Qwen/Qwen3.5-4B-Base} (Hybrid Gated DeltaNet 4B) alongside official post-trained releases under raw completion.}
+\label{tab:scale_results}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrrrrr}
+\toprule
+Model / Checkpoint & 7-Task Avg & ARC-E* & ARC-C* & OBQA* & Hella* & WinoG & BoolQ & MMLU & LAMBADA & BLiMP & WT103$\downarrow$ & GSM8K \\
+\midrule
+\multicolumn{13}{l}{\emph{Panel A: \texttt{IFM/K2-Horizon-3.7B} (Dense Transformer, 3.7B active / 5.06B total)}}\\
+Base (\texttt{e81574d7}, Step 0) & 66.16 & 78.16 & 53.24 & 40.00 & 73.57 & 69.06 & 83.12 & 65.98 & 66.60 & 79.40 & 9.23 & 75.50 \\
+Official SFT (\texttt{ea391f03}) & 64.22 & 73.99 & 48.80 & 39.60 & 70.74 & 66.61 & 85.29 & 64.48 & 62.45 & 80.90 & 11.50 & 87.50 \\
+Official RL (\texttt{364e884e}) & 64.51 & 74.07 & 49.83 & 40.40 & 71.80 & 65.59 & 85.54 & 64.34 & 57.60 & 81.79 & 11.87 & 88.50 \\
+\textbf{FJPT Full @ 1,000} & \textbf{66.47} & 79.67 & 54.35 & 39.40 & 73.55 & 68.67 & 83.70 & 65.92 & 62.27 & 79.25 & 9.40 & 72.50 \\
+\textbf{FJPT Full @ 2,000} & 66.20 & 79.46 & \textbf{54.44} & \textbf{40.00} & 73.23 & 67.72 & 83.52 & 65.04 & 62.41 & \textbf{79.55} & 9.61 & 69.50 \\
+\textbf{FJPT Full @ 3,000} & \textbf{66.46} & \textbf{79.76} & \textbf{54.44} & 39.40 & 72.90 & 68.98 & \textbf{83.88} & 65.83 & 63.65 & \textbf{79.55} & \textbf{9.58} & \textbf{75.50} \\
+\midrule
+\multicolumn{13}{l}{\emph{Panel B: \texttt{Qwen/Qwen3.5-4B-Base} (Hybrid Gated DeltaNet + Full Attention, 4.21B total)}}\\
+Base (\texttt{daa9c16f}, Step 0) & 68.61 & 77.95 & 55.29 & 42.40 & 75.33 & 70.32 & 84.77 & 74.19 & 68.04 & 82.84 & 7.90 & 84.00 \\
+Official Post-Trained (\texttt{851bf6e8}) & 68.03 & 76.94 & 54.52 & 41.20 & 73.23 & 70.09 & 85.93 & 74.33 & 64.72 & 81.94 & 9.49 & 82.00 \\
+\textbf{FJPT Full @ 1,000} & 68.53 & 77.27 & 55.21 & \textbf{43.00} & 74.78 & 70.64 & 86.27 & 72.55 & 66.08 & \textbf{83.28} & 8.15 & \textbf{86.00} \\
+\textbf{FJPT Full @ 2,000} & \textbf{68.70} & 77.78 & \textbf{55.63} & 41.80 & 74.65 & \textbf{70.72} & \textbf{86.58} & 73.76 & 64.33 & 82.69 & \textbf{8.15} & 84.50 \\
+\textbf{FJPT Full @ 3,000} & 68.55 & 77.90 & 55.29 & 42.60 & 74.58 & 70.56 & 85.41 & 73.48 & 65.52 & 83.13 & 8.16 & 83.50 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig2_ablation_and_annealing.pdf}
+  \caption{(A) Progressive 1B development trajectories from Rank-1 ZO to FJPT Full. (B) $\Delta$ 7-Task Macro-Average vs.\ step across all three models, shading the Step $2{,}000 \to 3{,}000$ cosine trust-region annealing window.}
+  \label{fig:ablation}
+\end{figure}
+
+\subsection{Internal Surrogate Telemetry and Selective Layer Identification}
+
+Figure~\ref{fig:dynamics} and the full 3,000-step telemetry (\path{results/main_experiments/telemetry_summary.json}) reveal an important structural dichotomy:
+\begin{enumerate}
+  \item \textbf{Selective High-Confidence Layers Amid Low Global Probe Cosine}: Across all 3,000 steps, peak per-layer confidence $\max_m \beta_m$ reaches $0.46$ on \texttt{MiniCPM5-1B} ($0.43$ on the 50-step grid; $0.30$ final), $0.35$ on \texttt{K2-3.7B} ($0.30$ grid; $0.23$ final), and $0.68$ on \texttt{Qwen3.5-4B} ($0.64$ grid; $0.61$ final), whereas all-layer mean confidence $\bar{\beta}$ stays small ($0.023$, $0.010$, and $0.019$) and whole-model hidden-state prediction cosine $\cos(\hat{Y}, Y)$ averages $0.101$, $0.022$, and $0.035$ (peaks $0.332$, $0.107$, and $0.195$). This gap reflects Eq.~\eqref{eq:exact_causal_jac}: additive residual readout projections exhibit strong diagonal-in-time linear sensitivity, whereas projections behind Softmax attention or SwiGLU gates (\texttt{q/k/gate/up}) plus simultaneous random probe perturbations across $\sim 200$ layers dilute whole-vector hidden prediction. Outside-normalization trust $\gamma_m$ (Eq.~\ref{eq:layer_trust}) concentrates rank-$K$ updates onto the $68\%$--$73\%$ of matrices with positive empirical alignment ($122/168$, $172/252$, $144/248$ at step 3,000).
+  \item \textbf{Subspace Participation Ratio and Annealing Window}: The channel participation ratio $R_{\text{eff}}$ reaches $118.0$, $67.9$, and $107.1$ at step 3,000 ($128$, $102$, and $126$ open channels $> 10^{-4}$). Because $R_{\text{eff}}$ measures channel dispersion rather than absolute correlation magnitude, its stabilization indicates that active error directions span a broad low-rank basis rather than proving exact full-Jacobian recovery. During the $2{,}000 \to 3{,}000$ annealing phase on \texttt{K2-3.7B}, metrics that dipped at step 2,000 rebound (GSM8K $69.50\% \to 75.50\%$, $+12$ items; WinoGrande $+1.26$\,pt; MMLU $+0.79$\,pt); we test annealing causality directly via single-factor ablation below.
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig3_internal_jacobian_dynamics.pdf}
+  \caption{50-step telemetry across 3,000 FJPT steps. (A) Peak ($\max_m \beta_m$, solid) and $5\times$ layer-mean ($5\bar{\beta}$, dashed) surrogate confidence. (B) Channel participation ratio $R_{\text{eff}}$ alongside the cosine trust-region schedule $L(t): 2.0 \to 0.5$.}
+  \label{fig:dynamics}
+\end{figure}
+
+\subsection{Oracle Backpropagation Alignment, Subtractive Causal Ablations, and \texttt{mmap} Profile}
+\label{sec:causal_ablations}
+
+To separate the causal contribution of online Jacobian estimation from FJPT's split propose--verify trust-region controller, we perform two complementary experiments on \texttt{MiniCPM5-1B-Base}: (i) side-by-side \emph{oracle backpropagation diagnostics} at Steps $0, 50, 100, 250, 500$, and $3{,}000$ over 12 disjoint propose--verify pairs ($679.5$\,M internal parameters across $M=168$ hooked matrices, restoring RNG and state bit-identically after inspection; Table~\ref{tab:bp_diag} and Figure~\ref{fig:causal}A), and (ii) controlled 3,000-step \emph{single-factor subtractive ablations} sharing the exact training stream and seed (\texttt{seed} $= 20261129$; Table~\ref{tab:subtractive} and Figure~\ref{fig:causal}B--C).
+
+\begin{table}[t]
+\centering
+\caption{Oracle backpropagation gradient alignment and ridge identifiability on \texttt{MiniCPM5-1B-Base} (12 disjoint batches/milestone; 72 linear readout matrices \texttt{v/o/down} vs.\ 96 nonlinear routing/gating matrices \texttt{q/k/gate/up}).}
+\label{tab:bp_diag}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{rrrrrrrrrr}
+\toprule
+Step & $Q_{\text{top}}$ Energy & Trusted Rank-$K$ & Raw Jac & Inside-RMS & Random DFA & Readout (72) & Nonlinear (96) & Trust vs.\ BP & Gram Cond \\
+ & Capture & BP Cos & BP Cos & BP Cos & BP Cos & Raw BP Cos & Raw BP Cos & $r$ / $\rho$ & (Raw $\to$ Ridge) \\
+\midrule
+0 & 8.48\% & $+0.00000$ & $+0.00000$ & $+0.00000$ & $-0.00038$ & $+0.00000$ & $+0.00000$ & $+0.000$ / $+0.000$ & $6.72\times 10^6 \to 620.8$ \\
+50 & 9.67\% & $+0.00180$ & $+0.00222$ & $+0.00067$ & $-0.00049$ & $+0.00236$ & $+0.00073$ & $+0.239$ / $+0.126$ & $5.41\times 10^6 \to 623.2$ \\
+100 & 11.45\% & $+0.00305$ & $+0.00277$ & $+0.00126$ & $-0.00059$ & $+0.00256$ & $+0.00099$ & $+0.390$ / $+0.180$ & $4.67\times 10^6 \to 624.1$ \\
+250 & 17.52\% & $+0.00442$ & $+0.00301$ & $+0.00121$ & $-0.00040$ & $+0.00247$ & $+0.00041$ & $+0.527$ / $+0.290$ & $4.43\times 10^6 \to 621.0$ \\
+500 & 23.19\% & $+0.00636$ & $+0.00406$ & $+0.00199$ & $+0.00012$ & $+0.00387$ & $+0.00032$ & $+0.564$ / $+0.331$ & $4.04\times 10^6 \to 627.4$ \\
+3,000 & \textbf{40.85\%} & \textbf{$+0.00963$} & $+0.00566$ & $+0.00362$ & $+0.00057$ & \textbf{$+0.01280$} & $+0.00065$ & \textbf{$+0.707$} / \textbf{$+0.335$} & $4.54\times 10^6 \to 615.2$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Oracle Backpropagation Alignment and Self-Calibrated Layer Trust.}
+Table~\ref{tab:bp_diag} establishes four mechanistic facts:
+\begin{enumerate}
+  \item \textbf{Monotonic alignment $16.8\times$ above Random DFA}: Oja subspace tracking lifts $K=128$ output-error energy capture from $8.48\%$ to $40.85\%$ by Step 3,000, while whole-model Frobenius cosine between FJPT's layer-trusted rank-$K$ candidate ($w=4$) and the exact backpropagated gradient $-\nabla_W \mathcal{L}_{\text{rel}}$ on $\mathcal{B}_{\text{prop}}$ grows monotonically to $+0.00963$ ($\sim 251\sigma$ above isotropic random noise $1/\sqrt{6.79\times 10^8} \approx 3.8 \times 10^{-5}$, and $16.8\times$ Fixed Random DFA's $+0.00057$; held-out $\mathcal{B}_{\text{ver}}$ global cosine is $+0.00119$ vs.\ $-0.00091$ for Random DFA). Removing outside-normalization layer trust (\emph{Inside-RMS}, unit-RMS per matrix) drops global alignment by $2.66\times$ to $+0.00362$, directly confirming why inside-normalization erases layer confidence.
+  \item \textbf{Linear readout vs.\ nonlinear pathway dichotomy}: At Step 3,000, the 72 residual-connected linear readout/value projections (\texttt{v\_proj}, \texttt{o\_proj}, \texttt{down\_proj}) achieve mean BP cosine $+0.01280$ ($+0.01130$ trusted, vs.\ $-0.00011$ for Random DFA), whereas the 96 nonlinear routing/gating projections (\texttt{q\_proj}, \texttt{k\_proj}, \texttt{gate\_proj}, \texttt{up\_proj}) average $+0.00065$ because context-dependent Softmax attention weights and SwiGLU gates flip derivative signs across tokens. Crucially, FJPT's purely forward-only confidence $\beta_m$ self-calibrates to true per-layer BP cosine with \textbf{Pearson $r = +0.707$} (Spearman $\rho = +0.335$), assigning $6.0\times$ higher mean trust to readout matrices ($0.0469$) than nonlinear matrices ($0.0078$) without ever observing backpropagation.
+  \item \textbf{Ridge conditioning and cross-direction interaction terms}: Unregularized $168 \times 168$ cross-layer Gram matrices exhibit median condition numbers of $4.0 \times 10^6$--$6.7 \times 10^6$; trace-scaled FP64 ridge regression reduces mean condition number to $615$--$627$ while retaining $96.3\%$--$96.8\%$ of spectral signal (held-out random rank-1 test probes reach $+0.0254$ hidden-state cosine at Step 3,000). Evaluating an 11th forward pass on the composite 4-direction step confirms non-zero quadratic cross-term discrepancy ($\Delta_{\text{cross}} = -0.00125$ at Step 500, $+0.00007$ under annealed $L(t)$ at Step 3,000), and because LOO-Wiener verification accepts $c_{t,4} > 0$ on $440$--$469$ of $3{,}000$ steps ($\sim 15\%$), realized all-batch composite BP cosine is strongly shrunk ($+2.1 \times 10^{-5}$ at Step 3,000).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Controlled 3,000-step single-factor subtractive ablations and paired statistical comparisons on \texttt{MiniCPM5-1B-Base} (unified 11-benchmark suite; 95\% CIs from 10,000-resample stratified paired bootstrap; MMLU $p$-values from exact two-sided McNemar tests over 14,042 items).}
+\label{tab:subtractive}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Variant (@ Step 3,000 unless noted) & 7-Task Avg & $\Delta$ Base [95\% CI] & $p_{\text{boot}}$ & MMLU ($\Delta$ Base) & MMLU vs.\ No-Jac & BoolQ & GSM8K & WT103$\downarrow$ \\
+\midrule
+Base (\texttt{777abd79}, Step 0) & 51.52 & --- & --- & 39.15 (---) & $-0.49$ ($p=0.18$) & 68.90 & 30.50 & 14.02 \\
+\midrule
+Subtractive: \textbf{No Jacobian} ($B_m \equiv 0$) & \textbf{52.47} & $+0.95$ $[+0.53, +1.38]$ & $<10^{-4}$ & 39.64 ($+0.49$) & --- & \textbf{70.70} & \textbf{35.00} & \textbf{14.21} \\
+Subtractive: \textbf{Fixed Random DFA} @ 2k & 52.73 & $+1.22$ $[+0.77, +1.67]$ & $<10^{-4}$ & 41.65 ($+2.50$) & $+2.01$ ($p<10^{-6}$) & 70.70 & 29.00 & 14.40 \\
+Subtractive: \textbf{Fixed Random DFA} @ 3k & 52.34 & $+0.82$ $[+0.35, +1.30]$ & $0.0010$ & 40.58 ($+1.43$) & $+0.94$ ($p=0.007$) & 69.57 & 25.50 & 14.52 \\
+Subtractive: \textbf{No Annealing} ($L \equiv 2.0$) & 52.15 & $+0.63$ $[+0.17, +1.10]$ & $0.0070$ & \textbf{41.84} (\textbf{$+2.69$}) & \textbf{$+2.20$} ($p<10^{-6}$) & 67.34 & 26.00 & 15.00 \\
+\midrule
+\textbf{FJPT Full} (Seed 1, \texttt{20261129}) & 51.79 & $+0.27$ $[-0.21, +0.76]$ & $0.272$ & 40.97 ($+1.82$) & $+1.33$ ($p=1.2\!\times\!10^{-5}$) & 66.05 & 27.00 & 14.88 \\
+\textbf{FJPT Full} (Seed 2, \texttt{20261130}) & 51.98 & $+0.46$ $[+0.03, +0.89]$ & $0.039$ & 41.37 ($+2.22$) & $+1.73$ ($p<10^{-6}$) & 68.81 & 24.50 & 14.72 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig4_causal_diagnostics_and_ablations.pdf}
+  \caption{(A) Oracle backpropagation Frobenius cosine across training milestones on \texttt{MiniCPM5-1B-Base}, highlighting the readout vs.\ nonlinear dichotomy. (B) Controlled 3,000-step single-factor subtractive ablation trajectories on the 7-task macro-average. (C) Causal separation between MMLU knowledge acquisition (driven by learned $B_m$) and language-modeling calibration drift.}
+  \label{fig:causal}
+\end{figure}
+
+\paragraph{What Subtractive Ablations Prove---and Where Current FJPT Trade-Offs Lie.}
+Table~\ref{tab:subtractive} and Figure~\ref{fig:causal}B--C yield a nuanced, transparent causal decomposition:
+\begin{itemize}
+  \item \textbf{Online Jacobian estimation is causally required for MMLU knowledge gains}: Disabling $B_m$ entirely (\emph{No Jacobian}, where all 4 directions use rank-1 proposal-filter probes) leaves MMLU nearly flat at $39.64\%$ ($+0.49$\,pt over Base, $+69$ net items, $p = 0.176$). Every variant with learned $B_m$ substantially outperforms \emph{No Jacobian} on MMLU: $+1.33$\,pt for Seed~1 ($+187$ net items, $p = 1.2 \times 10^{-5}$), $+1.73$\,pt for Seed~2 ($+243$ net items, $p < 10^{-6}$), and $+2.20$\,pt for \emph{No Annealing} ($41.84\%$, $+309$ net items over \emph{No Jacobian}, $+378$ over Base, $p < 10^{-6}$).
+  \item \textbf{Propose--verify trust-region filtering drives conservative reasoning gains, while readout-only rank-$K$ updates induce calibration drift}: Remarkably, \emph{No Jacobian} achieves the highest Step-3,000 unweighted 7-task macro-average (\textbf{52.47\%}, $+0.95$\,pt vs.\ Base, $p_{\text{boot}} < 10^{-4}$), the lowest perplexity drift ($14.21$, $+1.3\%$), and $+4.50$\,pt on GSM8K ($35.00\%$; $36.00\%$ at 2k), outperforming FJPT Full Seed~1 on the unweighted 7-task macro-average by $+0.68$\,pt ($p_{\text{boot}} = 0.0076$) even though total pooled wins across all 32,669 7-task items are statistically tied ($+1{,}820$ vs.\ $+1{,}832$, $p_{\text{McNemar}} = 0.856$). Similarly, \emph{Fixed Random DFA} (which combines live Oja $z_r^{\text{rel}}$ and hooked $x_m$ with frozen random left matrices at uniform $\gamma_m=1$) peaks at $52.73\%$ at 2k before slipping to $52.34\%$ ($40.58\%$ MMLU) at 3k. Together with Table~\ref{tab:bp_diag}, the mechanism is clear: concentrating large rank-128 updates onto the 72 linear readout projections while leaving the 96 upstream routing/gating matrices unadapted pulls output representations faster than internal features co-adapt, inflating PPL ($14.72$--$15.00$) and perturbing binary/4-shot calibration (BoolQ and GSM8K).
+  \item \textbf{Cosine annealing throttles late 1B gains}: Removing the $2{,}000 \to 3{,}000$ annealing phase (\emph{No Annealing}) significantly outperforms annealed Seed~1 at Step 3,000 on both the 7-task macro-average ($52.15\%$ vs.\ $51.79\%$, $+0.36$\,pt, $p_{\text{boot}} = 0.028$, pooled McNemar $p = 2.4 \times 10^{-4}$) and MMLU ($41.84\%$ vs.\ $40.97\%$, $+0.87$\,pt, $p = 0.0039$), trading $+0.12$ WT103 PPL ($15.00$ vs.\ $14.88$). Thus fixed-horizon cosine decay prematurely throttles active subspace learning on 1B.
+  \item \textbf{22\,GB consumer-GPU \texttt{mmap} hardware profile}: Profiling \texttt{MiniCPM5-1B-Base} under a strict 22\,GB CUDA allocator cap (\texttt{--vram-cap-gb 22 --master-mmap-dir --probe-batch 2}) reduces peak reserved VRAM from $8.65$--$8.75$\,GB to \textbf{4.89\,GB}, using a $2.72$\,GB disk \texttt{mmap} file while peak host RSS rises by only $+0.81$\,GB ($2.03 \to 2.85$\,GB, confirming \texttt{MADV\_DONTNEED} prevents host-RAM page accumulation) at $3.22$\,s/step (vs.\ $1.67$--$1.77$\,s/step in-memory).
+\end{itemize}
+
+\section{Limitations and Future Directions}
+\label{sec:limitations}
+
+Our multi-scale runs, oracle gradient diagnostics, and subtractive ablations delineate three concrete boundaries for future work:
+\begin{enumerate}
+  \item \textbf{Nonlinear intra-block credit assignment vs.\ readout-only concentration}: Diagonal-in-time surrogates reliably identify linear residual readout projections ($r = +0.707$ with oracle BP) but achieve near-zero cosine on projections behind Softmax attention and SwiGLU gates (\texttt{q/k/gate/up}), causing high-rank readout updates to trade calibration and 4-shot generation stability for MMLU accuracy. Propagating local analytical block pullbacks through RMSNorm, SwiGLU, and attention value paths---while estimating only inter-block sensitivity online---is a natural remedy.
+  \item \textbf{Matched-corpus external optimizer baselines and step-wise vs.\ base-anchored KL}: While \emph{No Jacobian} and \emph{Fixed Random DFA} provide strict internal forward-only baselines on the identical 29-source stream, direct matched-corpus comparisons on 1B--4B against external ZO implementations (MeZO, LOZO/LOZO+, AGZO) and KL-regularized LoRA remain important external reference points. In addition, FJPT's KL penalty (Eq.~\ref{eq:objective}) anchors each trial to the current checkpoint $p_{0,b}$ rather than the frozen pretrained base $p_{\text{base}}$, allowing gradual cumulative drift over thousands of steps and preventing fixed-horizon cosine annealing from generalizing to continual horizons.
+  \item \textbf{Forward-pass compute factor and capability ceiling}: Executing 10 forward passes per step processes $\sim 5\times$ the unique training tokens, and FJPT has not yet demonstrated large-scale multi-step math acquisition comparable to full backpropagation SFT/RL (e.g., GSM8K $+12$--$13$\,pt on \texttt{K2-3.7B}).
+\end{enumerate}
+
+\section{Conclusion}
+
+We presented \textbf{FJPT (Forward Jacobian Post-Training)}, a forward-only post-training framework for causal language models that learns low-rank effective Jacobian surrogates online from orthogonalized antithetic finite-difference probes and trace-regularized FP64 ridge regression, without automatic differentiation, backpropagation, or inference-time adapters. Across 1B Dense, 3.7B Dense, and 4B Hybrid Gated DeltaNet backbones on a decontaminated 29-source corpus, FJPT preserves general language modeling perplexity within $3.3\%$--$6.1\%$ of pretrained bases while improving 1B (two-seed mean $+0.37$\,pt; Seed~2 $+0.46$\,pt, $p_{\text{boot}}=0.039$) and 3.7B ($+0.30$\,pt) multi-task benchmarks. Oracle backpropagation diagnostics and controlled subtractive ablations confirm that online Jacobian surrogates capture genuine descent alignment in linear readout pathways ($16.8\times$ Random DFA) and causally drive MMLU knowledge gains ($+1.82$--$+2.69$\,pt), while pinpointing nonlinear routing/gating credit assignment as the central bottleneck to resolve.
+
+Perhaps the most compelling open question for the further development of FJPT is whether more accurate online Jacobian estimation can enable sustained improvements in model capabilities. Improved Jacobian estimates could facilitate more precise credit assignment and coordinated parameter updates. These updates, in turn, alter the internal structure of the model, prompting FJPT to re-estimate the evolving Jacobians. If this adaptive cycle can operate stably, models may be able to continually acquire new capabilities over $10{,}000$, $100{,}000$, or even more training steps, entirely without backpropagation.
+
+This possibility remains unexplored in the present study. By releasing our implementation and experimental results, we invite the research community to develop more accurate online Jacobian estimation mechanisms, improve credit assignment through nonlinear computational pathways, and investigate sustained capability acquisition over extended training horizons.
+
+\begin{thebibliography}{19}
+
+\bibitem{spall1992multivariate}
+James~C. Spall.
+\newblock Multivariate stochastic approximation using a simultaneous perturbation gradient approximation.
+\newblock \emph{IEEE Transactions on Automatic Control}, 37(3):332--341, 1992.
+
+\bibitem{nesterov2017random}
+Yurii Nesterov and Vladimir Spokoiny.
+\newblock Random gradient-free minimization of convex functions.
+\newblock \emph{Foundations of Computational Mathematics}, 17(2):527--566, 2017.
+
+\bibitem{lillicrap2016random}
+Timothy~P. Lillicrap, Daniel Cownden, Douglas~B. Tweed, and Colin~J. Akerman.
+\newblock Random synaptic feedback weights support error backpropagation for deep learning.
+\newblock \emph{Nature Communications}, 7:13276, 2016.
+
+\bibitem{nokland2016direct}
+Arild N{\o}kland.
+\newblock Direct feedback alignment provides learning in deep neural networks.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, volume~29, 2016.
+
+\bibitem{lansdell2020learning}
+Benjamin~J. Lansdell, Prashanth~R. Prakash, and Konrad~P. Kording.
+\newblock Learning to solve the credit assignment problem.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2020.
+
+\bibitem{hu2022lora}
+Edward~J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu~Wang, and Weizhu Chen.
+\newblock {LoRA}: Low-rank adaptation of large language models.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2022.
+
+\bibitem{ouyang2022training}
+Long Ouyang, Jeffrey Wu, Xu~Jiang, Diogo Almeida, Carroll Wainwright, Pamela Mishkin, Chong Zhang, Sandhini Agarwal, Katarina Slama, Alex Ray, et~al.
+\newblock Training language models to follow instructions with human feedback.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, volume~35, pages 27730--27744, 2022.
+
+\bibitem{hinton2022forward}
+Geoffrey Hinton.
+\newblock The forward-forward algorithm: Some preliminary investigations.
+\newblock \emph{arXiv preprint arXiv:2212.13345}, 2022.
+
+\bibitem{ren2023scaling}
+Mengye Ren, Simon Kornblith, Renjie Liao, and Geoffrey Hinton.
+\newblock Scaling forward gradient with local losses.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2023.
+
+\bibitem{fournier2023can}
+Louis Fournier, St{\'e}phane Rivaud, Eugene Belilovsky, Michael Eickenberg, and Edouard Oyallon.
+\newblock Can forward gradient match backpropagation?
+\newblock In \emph{International Conference on Machine Learning (ICML)}, pages 10249--10264, 2023.
+
+\bibitem{malladi2023fine}
+Sadhika Malladi, Tianyu Gao, Eshaan Nichani, Alex Damian, Jason~D. Lee, Danqi Chen, and Sanjeev Arora.
+\newblock Fine-tuning language models with just forward passes.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS)}, volume~36, pages 53038--53075, 2023.
+
+\bibitem{zhao2024galore}
+Jiawei Zhao, Zhenyu Zhang, Beidi Chen, Zhangyang Wang, Anima Anandkumar, and Yuandong Tian.
+\newblock {GaLore}: Memory-efficient {LLM} training by gradient low-rank projection.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2024.
+
+\bibitem{kirk2024understanding}
+Robert Kirk, Ishita Mediratta, Christoforos Nalmpantis, Jelena Luketina, Eric Hambro, Edward Grefenstette, and Roberta Raileanu.
+\newblock Understanding the effects of {RLHF} on {LLM} generalisation and diversity.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2024.
+
+\bibitem{chen2025lozo}
+Yiming Chen, Yuan Zhang, Liyuan Cao, Kun Yuan, and Zaiwen Wen.
+\newblock Enhancing zeroth-order fine-tuning for language models with low-rank structures.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2025.
+
+\bibitem{yu2025subzero}
+Ziming Yu, Pan Zhou, Sike Wang, Jia Li, Mi~Tian, and Hua Huang.
+\newblock Zeroth-order fine-tuning of {LLMs} in random subspaces.
+\newblock In \emph{IEEE/CVF International Conference on Computer Vision (ICCV)}, 2025.
+
+\bibitem{yang2024gated}
+Songlin Yang, Jan Kautz, and Ali Hatamizadeh.
+\newblock Gated {Delta} networks: Improving {Mamba2} with delta rule.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2025.
+
+\bibitem{caillon2026grape}
+Paul Caillon, Erwan Fagnou, Blaise Delattre, and Alexandre Allauzen.
+\newblock Scaling direct feedback learning with {Jacobian} alignment guarantees.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2026.
+
+\bibitem{lee2026feedback}
+Yunseok Lee and Seulki Lee.
+\newblock Enabling fine-tuning of direct feedback alignment via feedback-weight matching.
+\newblock In \emph{International Conference on Learning Representations (ICLR)}, 2026.
+
+\bibitem{lin2026agzo}
+Wei Lin, Yining Jiang, Qingyu Song, Qiao Xiang, and Hong Xu.
+\newblock {AGZO}: Activation-guided zeroth-order optimization for {LLM} fine-tuning.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2026.
+
+\bibitem{fang2026lozoplus}
+Jinjie Fang, Chengxun Jin, Tianxing Man, Yi~Chang, and Bin Gu.
+\newblock {LOZO+}: Provably efficient zeroth-order fine-tuning via greedy low-rank subspace selection.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2026.
+
+\end{thebibliography}
+
+\end{document}

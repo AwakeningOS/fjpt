@@ -1,0 +1,486 @@
+{
+  "model": {
+    "repo": "openbmb/MiniCPM5-1B-Base",
+    "commit": "777abd79fbb0d0d60c7c7b6d69d3f2c904b2f987",
+    "model_type": "llama",
+    "files": {
+      "chat_template.jinja": "865063bd21a7fa5bc5921afb979bcd7ae6926229e7eed7235a8bf97040e6573c",
+      "config.json": "f6a54013efd621f26dbe94f7258445bfbf587cd323b5f6f2411d22dcecc4ef7d",
+      "generation_config.json": "a418639700a3026691aaa8c4ee4a38a83f380c6d24164a8fdd60a29af80b4fcd",
+      "model-00000-of-00001.safetensors": "bcf629379a6f5f5e18e9ec637a0e054de7f14e311a66b3d9b0932d06ec487f0e",
+      "model.safetensors.index.json": "1b2eaa65742b9cadec7a95d65d8533208d6294b1952ee3450af30b6aa4b3f298",
+      "special_tokens_map.json": "82d96d7a9e6ced037f12394b7ea6a5b02e6ca87e0d11edaa8d60d9be857ce7db",
+      "tokenizer.json": "3e065a558a034185fe299917b398685c1facd0169a9eea1e629eb30c171fed81",
+      "tokenizer_config.json": "094efb3cf1ff412284cc5945fc99dff58673a912760d04483a04aa1c716f66fd"
+    }
+  },
+  "stream_sha256": "5dfcdbfa117d4ad4fa35aaa9bef950a85c44e530da4a781752dbd976f9947082",
+  "diag_batches": 12,
+  "diag_step_offset": 2500,
+  "config": {
+    "seed": 20261129,
+    "filter_dim": 16,
+    "fb_dim": 128,
+    "waves": 4,
+    "wave_batch": 4,
+    "amplitude": 0.0025,
+    "context": 0.25,
+    "action": 0.35,
+    "batch": 12,
+    "lm_chunk": 128,
+    "eval_every": 0,
+    "eval_examples": 64,
+    "generation_tokens": 192,
+    "max_step_multiple": 2.0,
+    "target_steps": 3000,
+    "bank_balanced": true,
+    "cooldown_start_frac": 0.6666666666666666,
+    "cooldown_min_ratio": 0.25
+  },
+  "diagnostic_sha256": "58179e62b71c987cfa4220d402aff9662e816ddb2d4f4475e9b92e5c96231d32",
+  "device": "cuda",
+  "checkpoint_id": null,
+  "checkpoint_stream_sha256": null,
+  "milestones": [
+    {
+      "step": 0,
+      "num_diagnostic_batches": 12,
+      "subspace_channel_stats": {
+        "pipe_rank_participation": 0.0,
+        "open_channels": 0,
+        "valve_mean": 0.0,
+        "valve_sum": 0.0,
+        "valve_max": 0.0,
+        "valve_p50": 0.0,
+        "valve_p90": 0.0,
+        "top_k_output_error_energy_capture": 0.08478
+      },
+      "layer_confidence_stats": {
+        "blend_mean": 0.0,
+        "blend_max": 0.0,
+        "positive_layers": 0,
+        "total_layers": 168,
+        "readout_blend_mean": 0.0,
+        "nonlinear_blend_mean": 0.0,
+        "conf_vs_true_bp_cos_pearson": 0.0,
+        "conf_vs_true_bp_cos_spearman": 0.0
+      },
+      "oracle_bp_alignment": {
+        "propose_batch_global_cos": {
+          "isotropic_random": 1.1e-05,
+          "random_dfa_rank_k": -0.000383,
+          "fjpt_raw_jacobian": 0.0,
+          "fjpt_gated_unit_rms": 0.0,
+          "fjpt_trusted_rank_k": 0.0,
+          "fjpt_combined_step": 1.5e-05
+        },
+        "verify_batch_global_cos": {
+          "isotropic_random": -2e-06,
+          "random_dfa_rank_k": -0.000877,
+          "fjpt_raw_jacobian": 0.0,
+          "fjpt_gated_unit_rms": 0.0,
+          "fjpt_trusted_rank_k": 0.0,
+          "fjpt_combined_step": 1.9e-05
+        },
+        "propose_per_layer_mean_cos": {
+          "isotropic_random": 1e-06,
+          "random_dfa_rank_k": 3.4e-05,
+          "fjpt_raw_jacobian": 0.0,
+          "fjpt_gated_unit_rms": 0.0,
+          "fjpt_trusted_rank_k": 0.0,
+          "fjpt_combined_step": 1.1e-05
+        },
+        "by_role_propose_mean_cos": {
+          "linear_readout": {
+            "count": 72,
+            "fjpt_raw_jacobian": 0.0,
+            "fjpt_trusted_rank_k": 0.0,
+            "random_dfa_rank_k": -0.000411
+          },
+          "nonlinear_routing_gating": {
+            "count": 96,
+            "fjpt_raw_jacobian": 0.0,
+            "fjpt_trusted_rank_k": 0.0,
+            "random_dfa_rank_k": 0.000368
+          }
+        }
+      },
+      "ridge_identifiability": {
+        "num_hooked_matrices": 168,
+        "sv_max_mean": 45766.96845,
+        "sv_median_mean": 421.33822,
+        "sv_min_mean": 17.038913,
+        "gram_cond_unregularized_median": 6715951.82,
+        "gram_cond_ridge_regularized_mean": 620.751,
+        "effective_spectral_rank_mean": 1.918,
+        "retained_signal_fraction_mean": 0.9678
+      },
+      "heldout_probe_generalization": {
+        "all_layers_hidden_cos_mean": 0.0,
+        "top_quartile_trusted_layers_hidden_cos_mean": 0.0,
+        "example_loss_slope_corr_mean": 0.0
+      },
+      "combined_update_verification": {
+        "predicted_linear_gain_mean": 0.000146,
+        "predicted_quadratic_gain_mean": 0.00013,
+        "actual_realized_gain_mean": -3.3e-05,
+        "cross_term_discrepancy_mean": -0.000163,
+        "pred_vs_actual_pearson": -1.0,
+        "positive_realized_gain_rate": 0.0,
+        "actual_verify_resp_nll_reduction_mean": 0.001409
+      }
+    },
+    {
+      "step": 50,
+      "num_diagnostic_batches": 12,
+      "subspace_channel_stats": {
+        "pipe_rank_participation": 100.698,
+        "open_channels": 126,
+        "valve_mean": 0.07492,
+        "valve_sum": 9.5893,
+        "valve_max": 0.17095,
+        "valve_p50": 0.07229,
+        "valve_p90": 0.13057,
+        "top_k_output_error_energy_capture": 0.09673
+      },
+      "layer_confidence_stats": {
+        "blend_mean": 0.01764,
+        "blend_max": 0.28178,
+        "positive_layers": 112,
+        "total_layers": 168,
+        "readout_blend_mean": 0.03121,
+        "nonlinear_blend_mean": 0.00746,
+        "conf_vs_true_bp_cos_pearson": 0.23869,
+        "conf_vs_true_bp_cos_spearman": 0.12608
+      },
+      "oracle_bp_alignment": {
+        "propose_batch_global_cos": {
+          "isotropic_random": 2e-06,
+          "random_dfa_rank_k": -0.000491,
+          "fjpt_raw_jacobian": 0.002221,
+          "fjpt_gated_unit_rms": 0.00067,
+          "fjpt_trusted_rank_k": 0.001797,
+          "fjpt_combined_step": 7e-06
+        },
+        "verify_batch_global_cos": {
+          "isotropic_random": -5e-06,
+          "random_dfa_rank_k": -0.000906,
+          "fjpt_raw_jacobian": 9.1e-05,
+          "fjpt_gated_unit_rms": -0.000288,
+          "fjpt_trusted_rank_k": -0.000537,
+          "fjpt_combined_step": 7.1e-05
+        },
+        "propose_per_layer_mean_cos": {
+          "isotropic_random": -2.7e-05,
+          "random_dfa_rank_k": -1.4e-05,
+          "fjpt_raw_jacobian": 0.001432,
+          "fjpt_gated_unit_rms": 0.00123,
+          "fjpt_trusted_rank_k": 0.001219,
+          "fjpt_combined_step": 2.4e-05
+        },
+        "by_role_propose_mean_cos": {
+          "linear_readout": {
+            "count": 72,
+            "fjpt_raw_jacobian": 0.002365,
+            "fjpt_trusted_rank_k": 0.002265,
+            "random_dfa_rank_k": -0.000554
+          },
+          "nonlinear_routing_gating": {
+            "count": 96,
+            "fjpt_raw_jacobian": 0.000733,
+            "fjpt_trusted_rank_k": 0.000435,
+            "random_dfa_rank_k": 0.000391
+          }
+        }
+      },
+      "ridge_identifiability": {
+        "num_hooked_matrices": 168,
+        "sv_max_mean": 43366.67451,
+        "sv_median_mean": 423.46195,
+        "sv_min_mean": 16.968006,
+        "gram_cond_unregularized_median": 5408994.91,
+        "gram_cond_ridge_regularized_mean": 623.227,
+        "effective_spectral_rank_mean": 1.859,
+        "retained_signal_fraction_mean": 0.96615
+      },
+      "heldout_probe_generalization": {
+        "all_layers_hidden_cos_mean": 0.01297,
+        "top_quartile_trusted_layers_hidden_cos_mean": 0.01165,
+        "example_loss_slope_corr_mean": -0.03036
+      },
+      "combined_update_verification": {
+        "predicted_linear_gain_mean": 0.00028,
+        "predicted_quadratic_gain_mean": 0.000246,
+        "actual_realized_gain_mean": -0.000755,
+        "cross_term_discrepancy_mean": -0.001001,
+        "pred_vs_actual_pearson": 0.04484,
+        "positive_realized_gain_rate": 0.0833,
+        "actual_verify_resp_nll_reduction_mean": -0.00032
+      }
+    },
+    {
+      "step": 100,
+      "num_diagnostic_batches": 12,
+      "subspace_channel_stats": {
+        "pipe_rank_participation": 112.6116,
+        "open_channels": 128,
+        "valve_mean": 0.08544,
+        "valve_sum": 10.9361,
+        "valve_max": 0.1678,
+        "valve_p50": 0.08372,
+        "valve_p90": 0.12269,
+        "top_k_output_error_energy_capture": 0.11447
+      },
+      "layer_confidence_stats": {
+        "blend_mean": 0.0186,
+        "blend_max": 0.28936,
+        "positive_layers": 107,
+        "total_layers": 168,
+        "readout_blend_mean": 0.03346,
+        "nonlinear_blend_mean": 0.00746,
+        "conf_vs_true_bp_cos_pearson": 0.3897,
+        "conf_vs_true_bp_cos_spearman": 0.17953
+      },
+      "oracle_bp_alignment": {
+        "propose_batch_global_cos": {
+          "isotropic_random": 2e-06,
+          "random_dfa_rank_k": -0.000591,
+          "fjpt_raw_jacobian": 0.00277,
+          "fjpt_gated_unit_rms": 0.001257,
+          "fjpt_trusted_rank_k": 0.00305,
+          "fjpt_combined_step": 0.000194
+        },
+        "verify_batch_global_cos": {
+          "isotropic_random": -9e-06,
+          "random_dfa_rank_k": -0.000951,
+          "fjpt_raw_jacobian": 0.000615,
+          "fjpt_gated_unit_rms": 0.000327,
+          "fjpt_trusted_rank_k": 0.001467,
+          "fjpt_combined_step": 0.000296
+        },
+        "propose_per_layer_mean_cos": {
+          "isotropic_random": -5e-06,
+          "random_dfa_rank_k": -0.000136,
+          "fjpt_raw_jacobian": 0.001661,
+          "fjpt_gated_unit_rms": 0.001694,
+          "fjpt_trusted_rank_k": 0.001553,
+          "fjpt_combined_step": 0.00015
+        },
+        "by_role_propose_mean_cos": {
+          "linear_readout": {
+            "count": 72,
+            "fjpt_raw_jacobian": 0.002557,
+            "fjpt_trusted_rank_k": 0.002778,
+            "random_dfa_rank_k": -0.000663
+          },
+          "nonlinear_routing_gating": {
+            "count": 96,
+            "fjpt_raw_jacobian": 0.000989,
+            "fjpt_trusted_rank_k": 0.000633,
+            "random_dfa_rank_k": 0.00026
+          }
+        }
+      },
+      "ridge_identifiability": {
+        "num_hooked_matrices": 168,
+        "sv_max_mean": 40562.16558,
+        "sv_median_mean": 426.3959,
+        "sv_min_mean": 17.331526,
+        "gram_cond_unregularized_median": 4669036.4,
+        "gram_cond_ridge_regularized_mean": 624.146,
+        "effective_spectral_rank_mean": 1.857,
+        "retained_signal_fraction_mean": 0.96467
+      },
+      "heldout_probe_generalization": {
+        "all_layers_hidden_cos_mean": 0.01575,
+        "top_quartile_trusted_layers_hidden_cos_mean": 0.01022,
+        "example_loss_slope_corr_mean": -0.0933
+      },
+      "combined_update_verification": {
+        "predicted_linear_gain_mean": 0.00031,
+        "predicted_quadratic_gain_mean": 0.000281,
+        "actual_realized_gain_mean": 0.000668,
+        "cross_term_discrepancy_mean": 0.000387,
+        "pred_vs_actual_pearson": 0.77181,
+        "positive_realized_gain_rate": 0.1667,
+        "actual_verify_resp_nll_reduction_mean": 0.001691
+      }
+    },
+    {
+      "step": 250,
+      "num_diagnostic_batches": 12,
+      "subspace_channel_stats": {
+        "pipe_rank_participation": 107.4008,
+        "open_channels": 124,
+        "valve_mean": 0.07932,
+        "valve_sum": 10.1533,
+        "valve_max": 0.15947,
+        "valve_p50": 0.08082,
+        "valve_p90": 0.1217,
+        "top_k_output_error_energy_capture": 0.17521
+      },
+      "layer_confidence_stats": {
+        "blend_mean": 0.02101,
+        "blend_max": 0.28817,
+        "positive_layers": 110,
+        "total_layers": 168,
+        "readout_blend_mean": 0.03698,
+        "nonlinear_blend_mean": 0.00903,
+        "conf_vs_true_bp_cos_pearson": 0.52712,
+        "conf_vs_true_bp_cos_spearman": 0.28992
+      },
+      "oracle_bp_alignment": {
+        "propose_batch_global_cos": {
+          "isotropic_random": 1e-06,
+          "random_dfa_rank_k": -0.000403,
+          "fjpt_raw_jacobian": 0.003013,
+          "fjpt_gated_unit_rms": 0.001213,
+          "fjpt_trusted_rank_k": 0.004418,
+          "fjpt_combined_step": 2e-06
+        },
+        "verify_batch_global_cos": {
+          "isotropic_random": 7e-06,
+          "random_dfa_rank_k": -0.000934,
+          "fjpt_raw_jacobian": 8e-06,
+          "fjpt_gated_unit_rms": -0.000258,
+          "fjpt_trusted_rank_k": 0.00037,
+          "fjpt_combined_step": 0.000373
+        },
+        "propose_per_layer_mean_cos": {
+          "isotropic_random": -1.3e-05,
+          "random_dfa_rank_k": -0.000219,
+          "fjpt_raw_jacobian": 0.001293,
+          "fjpt_gated_unit_rms": 0.001359,
+          "fjpt_trusted_rank_k": 0.001543,
+          "fjpt_combined_step": 3.4e-05
+        },
+        "by_role_propose_mean_cos": {
+          "linear_readout": {
+            "count": 72,
+            "fjpt_raw_jacobian": 0.002467,
+            "fjpt_trusted_rank_k": 0.003031,
+            "random_dfa_rank_k": -0.000923
+          },
+          "nonlinear_routing_gating": {
+            "count": 96,
+            "fjpt_raw_jacobian": 0.000413,
+            "fjpt_trusted_rank_k": 0.000427,
+            "random_dfa_rank_k": 0.000308
+          }
+        }
+      },
+      "ridge_identifiability": {
+        "num_hooked_matrices": 168,
+        "sv_max_mean": 38278.44109,
+        "sv_median_mean": 423.37769,
+        "sv_min_mean": 16.917974,
+        "gram_cond_unregularized_median": 4432695.32,
+        "gram_cond_ridge_regularized_mean": 620.993,
+        "effective_spectral_rank_mean": 1.896,
+        "retained_signal_fraction_mean": 0.9629
+      },
+      "heldout_probe_generalization": {
+        "all_layers_hidden_cos_mean": 0.00642,
+        "top_quartile_trusted_layers_hidden_cos_mean": 0.01537,
+        "example_loss_slope_corr_mean": -0.18976
+      },
+      "combined_update_verification": {
+        "predicted_linear_gain_mean": 0.000356,
+        "predicted_quadratic_gain_mean": 0.000306,
+        "actual_realized_gain_mean": -0.000831,
+        "cross_term_discrepancy_mean": -0.001137,
+        "pred_vs_actual_pearson": -0.65514,
+        "positive_realized_gain_rate": 0.0,
+        "actual_verify_resp_nll_reduction_mean": 0.000618
+      }
+    },
+    {
+      "step": 500,
+      "num_diagnostic_batches": 12,
+      "subspace_channel_stats": {
+        "pipe_rank_participation": 118.9739,
+        "open_channels": 128,
+        "valve_mean": 0.09225,
+        "valve_sum": 11.8078,
+        "valve_max": 0.15197,
+        "valve_p50": 0.0904,
+        "valve_p90": 0.12217,
+        "top_k_output_error_energy_capture": 0.23192
+      },
+      "layer_confidence_stats": {
+        "blend_mean": 0.02312,
+        "blend_max": 0.30278,
+        "positive_layers": 127,
+        "total_layers": 168,
+        "readout_blend_mean": 0.0417,
+        "nonlinear_blend_mean": 0.00919,
+        "conf_vs_true_bp_cos_pearson": 0.56432,
+        "conf_vs_true_bp_cos_spearman": 0.33083
+      },
+      "oracle_bp_alignment": {
+        "propose_batch_global_cos": {
+          "isotropic_random": -1.4e-05,
+          "random_dfa_rank_k": 0.000124,
+          "fjpt_raw_jacobian": 0.004064,
+          "fjpt_gated_unit_rms": 0.001991,
+          "fjpt_trusted_rank_k": 0.006357,
+          "fjpt_combined_step": 0.00025
+        },
+        "verify_batch_global_cos": {
+          "isotropic_random": 5e-06,
+          "random_dfa_rank_k": -0.00091,
+          "fjpt_raw_jacobian": 0.000163,
+          "fjpt_gated_unit_rms": 0.000123,
+          "fjpt_trusted_rank_k": 0.001039,
+          "fjpt_combined_step": 0.000277
+        },
+        "propose_per_layer_mean_cos": {
+          "isotropic_random": -2.6e-05,
+          "random_dfa_rank_k": -9e-05,
+          "fjpt_raw_jacobian": 0.00184,
+          "fjpt_gated_unit_rms": 0.00175,
+          "fjpt_trusted_rank_k": 0.002134,
+          "fjpt_combined_step": 0.000187
+        },
+        "by_role_propose_mean_cos": {
+          "linear_readout": {
+            "count": 72,
+            "fjpt_raw_jacobian": 0.003872,
+            "fjpt_trusted_rank_k": 0.004035,
+            "random_dfa_rank_k": -0.000654
+          },
+          "nonlinear_routing_gating": {
+            "count": 96,
+            "fjpt_raw_jacobian": 0.000316,
+            "fjpt_trusted_rank_k": 0.000708,
+            "random_dfa_rank_k": 0.000333
+          }
+        }
+      },
+      "ridge_identifiability": {
+        "num_hooked_matrices": 168,
+        "sv_max_mean": 39702.54635,
+        "sv_median_mean": 430.70974,
+        "sv_min_mean": 18.207159,
+        "gram_cond_unregularized_median": 4041346.39,
+        "gram_cond_ridge_regularized_mean": 627.395,
+        "effective_spectral_rank_mean": 1.86,
+        "retained_signal_fraction_mean": 0.96417
+      },
+      "heldout_probe_generalization": {
+        "all_layers_hidden_cos_mean": 0.01106,
+        "top_quartile_trusted_layers_hidden_cos_mean": 0.01661,
+        "example_loss_slope_corr_mean": -0.02659
+      },
+      "combined_update_verification": {
+        "predicted_linear_gain_mean": 0.000952,
+        "predicted_quadratic_gain_mean": 0.0007,
+        "actual_realized_gain_mean": -0.000553,
+        "cross_term_discrepancy_mean": -0.001253,
+        "pred_vs_actual_pearson": -0.68464,
+        "positive_realized_gain_rate": 0.0,
+        "actual_verify_resp_nll_reduction_mean": -0.000958
+      }
+    }
+  ]
+}

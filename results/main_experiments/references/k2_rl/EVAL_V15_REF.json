@@ -1,0 +1,214 @@
+{
+  "contract": {
+    "version": 1,
+    "sources": {
+      "__init__.py": "9f6652a16046fcb3f0479073bb40f408cb53f94474de7b3a1f1f41a75d9644f9",
+      "benchmark_data.py": "27b640a04c5d5ee35f91b0aa8bc9d856c4616038b34f96d965fdf4e0368c34b9",
+      "scoring.py": "322c72826b6819075685d518d9d47f27787ac6c8edd3a9f7f80a8d3f6e5b669a",
+      "blimp_fixed_670.jsonl": "d9dd45624db1dccde019ca3845a1d4a9aee2b4dd123ce71823e371867d43b567"
+    },
+    "data_sha256": "873833dfd5bdfbb50e56b79477cfc7370ee7d567b663e0f14d9784828b83438a",
+    "counts": {
+      "arc_easy": 2376,
+      "arc_challenge": 1172,
+      "openbookqa": 500,
+      "hellaswag": 10042,
+      "winogrande": 1267,
+      "boolq": 3270,
+      "mmlu": 14042,
+      "lambada": 5153,
+      "blimp": 670,
+      "wikitext103": 1147070,
+      "gsm8k": 200
+    },
+    "dtype": "bf16",
+    "prompts": "uniform raw completion; MC 0-shot; GSM8K fixed 4-shot",
+    "max_tokens": 4096,
+    "gsm8k_n": 200,
+    "gsm_batch_size": 16,
+    "gsm_max_new_tokens": 220,
+    "wikitext_window": 1024,
+    "wikitext_stride": 512,
+    "wikitext_batch_size": 4,
+    "logit_chunk": 256,
+    "versions": {
+      "torch": "2.14.1+cu130",
+      "numpy": "2.4.6",
+      "transformers": "5.22.1"
+    }
+  },
+  "identity": {
+    "repo": "IFM/K2-Horizon-3.7B",
+    "revision": "main",
+    "commit": "364e884e27fad049a325b9246902a28d25f2da11",
+    "model_type": "k2_horizon",
+    "label": "k2_rl",
+    "files": {
+      "chat_template.jinja": "5008a8535f850190e119cbb64dcf74c9483c8b483e8e3558795d71e1c3e31e10",
+      "config.json": "d08ee6a1798db2a049a86dc1faf5d62700fa805ae420d636aaee85b87868c677",
+      "configuration_k2_horizon.py": "5c2f993c1053d9462ebea6dea416c897fddfbb4a5edd904e486936b20d4badc5",
+      "generation_config.json": "44e37cc8fd7b684792b4539dbba77ac4cb0ca5064e204f22d8afde22382a66fd",
+      "model-00001-of-00036.safetensors": "7f8bf6a7ab21e4950dcb7aa330b20e753229049cdea61b2e449d63a691ba152d",
+      "model-00002-of-00036.safetensors": "5f9b10661eb281ef1c7ad7b0ccf4961075f599e17657215beec90108dffb132a",
+      "model-00003-of-00036.safetensors": "f9938a74d2b1feb3493096eeac1653fa4b7436b01fb6bdada6d5bb0437282b71",
+      "model-00004-of-00036.safetensors": "444fe43c41d86e7e3386c88c0d3c7e8bd46c83da688a98e631bd702f47470323",
+      "model-00005-of-00036.safetensors": "b42ada5c69118f33b1610df6374d972ee6b87336c1d9a76eb0271efc285fb3af",
+      "model-00006-of-00036.safetensors": "e5d2d77b36b8db48cfe59f9242d50f6b202e278ed7e33bead24ce73bf74f0ee4",
+      "model-00007-of-00036.safetensors": "b18a6efbcc05763e126d91adbfaaeaa871ddcca3cc02c7f1fe1a097c230e9e65",
+      "model-00008-of-00036.safetensors": "3f534acc964d6f6bea2ada539000739a635e1a1a5f7474afc1a0a5f8a9dff6e4",
+      "model-00009-of-00036.safetensors": "70101e4f8e3cbf33593c59c3d779c3f91e9e4d273d584f59144aa919ccb57c71",
+      "model-00010-of-00036.safetensors": "d247f9b5d332fa8469ef1d153090f6388a59373af77111c75300ee995f5870d3",
+      "model-00011-of-00036.safetensors": "560b6031a3e44063c79be9c9f3c316bdbe8555b3cb7d97c6355f9147a5f715b3",
+      "model-00012-of-00036.safetensors": "45976d13e3bd3b782a9d6f6adf3a0f674f29f8f63d6dccfd1e0eae30f0c67f12",
+      "model-00013-of-00036.safetensors": "50bd181811cd6e69dff2f3c1ee53e0aaa3758785372f46fa20025b7589a78812",
+      "model-00014-of-00036.safetensors": "ef2e5d4dc7e587576df3959b5c496e5f5e24f204f83e5a8866978e3bee19f972",
+      "model-00015-of-00036.safetensors": "ad4943dcd497e54a7594d3ce4b1b7fa83e412034025e2a1dd9d6018c63835ae5",
+      "model-00016-of-00036.safetensors": "6526c85c01de35bcf0d8a54861b34e16196545e505f276324d48490e17a7be62",
+      "model-00017-of-00036.safetensors": "9868cab0686e7c3799a7c63284939b43dec46a77853a5cf1e36dfe898ea5386d",
+      "model-00018-of-00036.safetensors": "1d7b934f112c753a4dff86ac713510a77bc65e1398e6192e1a4c2c2b63c63ee0",
+      "model-00019-of-00036.safetensors": "c603e6a0d6d298168c7b06019c2e6e410000795ce6d1fccb19f2fe0f48135984",
+      "model-00020-of-00036.safetensors": "8d52ea69d013db3fb11303301bf0889adc90aa308098ee57691f65439772c6c5",
+      "model-00021-of-00036.safetensors": "fb87e8bdab9e009e8492b75299111331652620766d78a79338b6ac16f2d68d98",
+      "model-00022-of-00036.safetensors": "e6a3d7aba34a5e392b2bbde9629f4942c1b8cfe7d786557c1b141e1cee1cb3ae",
+      "model-00023-of-00036.safetensors": "dde5cf9db3e56dc6fb4c8837008801712e18e2cdd26fbb2e21007be58c5c8491",
+      "model-00024-of-00036.safetensors": "8921a9ad5e85bab2d9e575a6590317c30fb8212098f9b839d4e7c9b6298ad369",
+      "model-00025-of-00036.safetensors": "8aefb206fa6b35caae6ad23b21751f19b22c808e6e1464f7bc43b937efd29be9",
+      "model-00026-of-00036.safetensors": "15a279ebcf3ca2050dec512e178b9b32d8ee65dacaeb274a482c455984d468cc",
+      "model-00027-of-00036.safetensors": "11d8d2531242b2cd00a535df101ed2e0a97792bd60d5a31d680e417225350c8c",
+      "model-00028-of-00036.safetensors": "f4f5c6e644c267f20b7d6aba649b35a9dcb2e5a15fc05f7646bbe186851418e5",
+      "model-00029-of-00036.safetensors": "bef2f658df97d32304bd4abc1d82932a3e2d33bab8b9ef17df2b08b2e456f2b2",
+      "model-00030-of-00036.safetensors": "3217356c31eaaa9b2bad0bf37686e5aac1127096eca6141567e36ac72f0576f2",
+      "model-00031-of-00036.safetensors": "e9454724328356118baac5fe1d9973e500be690334e510d2ba6f2f766715edcd",
+      "model-00032-of-00036.safetensors": "edf0594b3fa93786cf553adbbebb6b84d4d0dafbce7a4bc39a08a81793be405f",
+      "model-00033-of-00036.safetensors": "bbfb7f24dda2575d6e88b4a149ceec1dad7d5d03e15fb025dace2a0a0f20810c",
+      "model-00034-of-00036.safetensors": "583ae1887e9022dc334d50da586df623c984b8e707a1016d5424988d8c30e70b",
+      "model-00035-of-00036.safetensors": "ca1c3ebb7a630a163a7e648ebe059345f6ec95246b6baa0cc37c39b415648db9",
+      "model-00036-of-00036.safetensors": "6f8924cb611b7b7b09fa1cf4bf904464ef9fd29e846baf8ee33955f50a54ed4e",
+      "model.safetensors.index.json": "4223e2fa274f870f76c6590a3718f641f2133985aabb99e1ad15ee492dd91aa0",
+      "modeling_k2_horizon.py": "fb09e010956bd51cfa7d4055b4381cff34c9e06164066b49e3546f38b2e6242f",
+      "special_tokens_map.json": "28e7c4bf57aae43c4b5e59b2f19f612992575c6d1f60aaf346dea64ee8c6f745",
+      "tokenizer.json": "838d767b7c9925ff257feb20eaa4299a8e3cc35bb3d805589c373f51d2cc3cb6",
+      "tokenizer_config.json": "af00f3448e0e734f3538e2de5d0a47a4ccfd571449ac925c1948611909ca6d45"
+    }
+  },
+  "benchmarks": {
+    "arc_easy": {
+      "acc": 0.77104,
+      "acc_norm": 0.74074,
+      "correct_raw": 1832,
+      "correct_norm": 1760,
+      "total": 2376
+    },
+    "arc_challenge": {
+      "acc": 0.47355,
+      "acc_norm": 0.49829,
+      "correct_raw": 555,
+      "correct_norm": 584,
+      "total": 1172
+    },
+    "openbookqa": {
+      "acc": 0.306,
+      "acc_norm": 0.404,
+      "correct_raw": 153,
+      "correct_norm": 202,
+      "total": 500
+    },
+    "hellaswag": {
+      "acc": 0.53346,
+      "acc_norm": 0.71798,
+      "correct_raw": 5357,
+      "correct_norm": 7210,
+      "total": 10042
+    },
+    "winogrande": {
+      "acc": 0.65588,
+      "correct": 831,
+      "total": 1267
+    },
+    "boolq": {
+      "acc": 0.85535,
+      "correct": 2797,
+      "total": 3270,
+      "pred_yes_rate": 0.60734,
+      "yes_acc": 0.87211,
+      "yes_correct": 1773,
+      "yes_total": 2033,
+      "no_acc": 0.82781,
+      "no_correct": 1024,
+      "no_total": 1237,
+      "balanced_acc": 0.84996
+    },
+    "mmlu": {
+      "acc": 0.64336,
+      "correct": 9034,
+      "total": 14042,
+      "categories": {
+        "Humanities": {
+          "acc": 0.55515,
+          "correct": 2612,
+          "total": 4705
+        },
+        "Other": {
+          "acc": 0.69217,
+          "correct": 2244,
+          "total": 3242
+        },
+        "STEM": {
+          "acc": 0.61829,
+          "correct": 1866,
+          "total": 3018
+        },
+        "Social_Sciences": {
+          "acc": 0.75138,
+          "correct": 2312,
+          "total": 3077
+        }
+      }
+    },
+    "lambada": {
+      "acc": 0.57598,
+      "correct": 2968,
+      "total": 5153,
+      "word_nll": 1.9408,
+      "word_ppl": 6.9643
+    },
+    "blimp": {
+      "acc": 0.81791,
+      "correct": 548,
+      "total": 670
+    },
+    "wikitext103": {
+      "nll": 2.47391,
+      "ppl": 11.8687,
+      "tokens": 247824
+    },
+    "gsm8k": {
+      "acc": 0.885,
+      "correct": 177,
+      "total": 200,
+      "diagnostics": {
+        "stopped_on_blank_line": 199,
+        "stopped_on_question": 0,
+        "hit_max_new_tokens": 1,
+        "has_hash_marker": 198,
+        "fallback_last_num_used": 2,
+        "no_number_extracted": 0,
+        "on_incorrect": {
+          "stopped_on_blank_line": 22,
+          "stopped_on_question": 0,
+          "hit_max_new_tokens": 1,
+          "has_hash_marker": 21,
+          "fallback_last_num_used": 2,
+          "no_number_extracted": 0
+        }
+      },
+      "generation_dump": {
+        "file": "gsm8k_v15_ref.jsonl",
+        "rows": 200,
+        "sha256": "c14686528e26cda88e44c2325ebb2c41b050d6fd815a6a99074fd7497ddbe42f"
+      }
+    }
+  },
+  "external7_avg": 0.6450857142857143,
+  "eval_seconds": 1749.7152068659998
+}

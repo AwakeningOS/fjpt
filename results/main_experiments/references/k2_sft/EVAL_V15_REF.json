@@ -1,0 +1,213 @@
+{
+  "contract": {
+    "version": 1,
+    "sources": {
+      "__init__.py": "9f6652a16046fcb3f0479073bb40f408cb53f94474de7b3a1f1f41a75d9644f9",
+      "benchmark_data.py": "27b640a04c5d5ee35f91b0aa8bc9d856c4616038b34f96d965fdf4e0368c34b9",
+      "scoring.py": "322c72826b6819075685d518d9d47f27787ac6c8edd3a9f7f80a8d3f6e5b669a",
+      "blimp_fixed_670.jsonl": "d9dd45624db1dccde019ca3845a1d4a9aee2b4dd123ce71823e371867d43b567"
+    },
+    "data_sha256": "873833dfd5bdfbb50e56b79477cfc7370ee7d567b663e0f14d9784828b83438a",
+    "counts": {
+      "arc_easy": 2376,
+      "arc_challenge": 1172,
+      "openbookqa": 500,
+      "hellaswag": 10042,
+      "winogrande": 1267,
+      "boolq": 3270,
+      "mmlu": 14042,
+      "lambada": 5153,
+      "blimp": 670,
+      "wikitext103": 1147070,
+      "gsm8k": 200
+    },
+    "dtype": "bf16",
+    "prompts": "uniform raw completion; MC 0-shot; GSM8K fixed 4-shot",
+    "max_tokens": 4096,
+    "gsm8k_n": 200,
+    "gsm_batch_size": 16,
+    "gsm_max_new_tokens": 220,
+    "wikitext_window": 1024,
+    "wikitext_stride": 512,
+    "wikitext_batch_size": 4,
+    "logit_chunk": 256,
+    "versions": {
+      "torch": "2.14.1+cu130",
+      "numpy": "2.4.6",
+      "transformers": "5.22.1"
+    }
+  },
+  "identity": {
+    "repo": "IFM/K2-Horizon-3.7B",
+    "revision": "sft_2_2500",
+    "commit": "ea391f036235748ba1f61c9a16d3a2da4a985abf",
+    "model_type": "k2_horizon",
+    "label": "k2_sft",
+    "files": {
+      "chat_template.jinja": "a892cd0b0195599f283a8c706787520d9a6747640efb2f4dec4144b0abb62590",
+      "config.json": "a98a4dc771aadcbe03a390d825723a42eaee2682758b29b7d44341d4f33d8ab4",
+      "configuration_k2_horizon.py": "5c2f993c1053d9462ebea6dea416c897fddfbb4a5edd904e486936b20d4badc5",
+      "generation_config.json": "2da7d47641f4509da4ae47711e31d8b5f0f3f801ee08d87e7e9f07f814bdc4a3",
+      "model.safetensors.index.json": "d3b5c4c42227590b76382a9bcc54f868a725bc3c46bea5cdc82e218494759599",
+      "modeling_k2_horizon.py": "fb09e010956bd51cfa7d4055b4381cff34c9e06164066b49e3546f38b2e6242f",
+      "pytorch_model-00001-of-00036.safetensors": "d110e6762cf85f674fafa94cadbf3fb07b970fff3d2253eeddcfd9fa679c9b10",
+      "pytorch_model-00002-of-00036.safetensors": "219394d503b95ea4973c92b97afb24ab76dcb18911edccf824fd84bd166657fe",
+      "pytorch_model-00003-of-00036.safetensors": "b1ddbe4ff8c50178a50babf808a662e2b5062161e368d1fcd6445814de0dcbc4",
+      "pytorch_model-00004-of-00036.safetensors": "ef32e974a0a8ac08c2e42dd729a29a539fcedbcd54fc3b5d20ec8016c061fcd1",
+      "pytorch_model-00005-of-00036.safetensors": "ab173ae7f0e15552083a4357337b6db221c8b39368896cf87954a6ca8112834e",
+      "pytorch_model-00006-of-00036.safetensors": "04800ffb44ae333db31acebabbd3b6479d922e70815d2a980095c692802bfd3b",
+      "pytorch_model-00007-of-00036.safetensors": "58283718bb60434d34558195aaf8a500102ea8b6900313a526bb2000e39fec5a",
+      "pytorch_model-00008-of-00036.safetensors": "07ea6dcc528a1c8aa40629b1ac82f1f4709af27c7bfbba463e09322ac54ffbbd",
+      "pytorch_model-00009-of-00036.safetensors": "1c7ca45ab209e907cd0870434ce250a45d2f2fcabee172863acb7f4347d591f7",
+      "pytorch_model-00010-of-00036.safetensors": "72630d27e7473b133a4d0bfd06698c38d3e59e91d966ff33faf0ee0dfed45aac",
+      "pytorch_model-00011-of-00036.safetensors": "b79b48f5cb1ba86dab068c136b6bdba5a89227ea8da77efd9b11cefee4daa042",
+      "pytorch_model-00012-of-00036.safetensors": "555adf66a051ed26ff2f62b7225e66c66e337d8d17883215467c50b3067a01c0",
+      "pytorch_model-00013-of-00036.safetensors": "88c0309e67230e0b46969c03ef1d38f7c5a1c64338618c948a03cb88f5fc1125",
+      "pytorch_model-00014-of-00036.safetensors": "741024e7349d3f7da3830daaba44652b29bc376d5a1b798e544251ce08f750b6",
+      "pytorch_model-00015-of-00036.safetensors": "109a4b90c9196f1efc85a6c37ca493b51417af36fbf5c04435a8efb1caeb0721",
+      "pytorch_model-00016-of-00036.safetensors": "233aba62372d793e5fe0049c8bafb5e84030a177e90db7c7870dd49c523ed55a",
+      "pytorch_model-00017-of-00036.safetensors": "1c7a72eb7ab4ec07fb50a1f39e6ed1699ed9d4d8eee1a97fef67f915cb860a6c",
+      "pytorch_model-00018-of-00036.safetensors": "a6f037b8abb77be356c85c84135c35dd6e638c92d1cf6b99851301d44dc5b266",
+      "pytorch_model-00019-of-00036.safetensors": "c93b7417584fe5f0df966a7e35c2d81eee2c3bd3a2211a3581fdd9330ece1033",
+      "pytorch_model-00020-of-00036.safetensors": "42f887f37c4568d975d84d64d15ecf8b811c3e06fd4c5642ab083b77c6079400",
+      "pytorch_model-00021-of-00036.safetensors": "9180c84c2765b1195a93fcbf2b91842c3aa48b5a93d9c21a5f5186743e84b85c",
+      "pytorch_model-00022-of-00036.safetensors": "779922fd3ddd1d521637897f989b896fe088da27e84f8de41cbadfabc45559bf",
+      "pytorch_model-00023-of-00036.safetensors": "7ec024d9567112f7c678176f6a7ff096d7e6adc680dcb9943c719ca1c40d0697",
+      "pytorch_model-00024-of-00036.safetensors": "c1f47068a96f74316ad78d1f61a747af075fc551e46affd4565e32735649018f",
+      "pytorch_model-00025-of-00036.safetensors": "69cb586f3870597d9b9406813d3b114bb597139ed7e4290ca4727d385f308ae8",
+      "pytorch_model-00026-of-00036.safetensors": "db3c9ca402ce5641a0931f54e2708310b4def9b5339fc9f2498731ba49f90559",
+      "pytorch_model-00027-of-00036.safetensors": "a213216658c5f60061b05f68c28ef2c2ad8b707e512d2ca59dcc83cbebd6c855",
+      "pytorch_model-00028-of-00036.safetensors": "ca2eecbadf94ef6823166cb5621c016f6924c132d038feda2f98603dc43c64a9",
+      "pytorch_model-00029-of-00036.safetensors": "18014f073dfffc8778dee79ebdb4a10fe6a17e19ac5ce165f42ee6d9a7241422",
+      "pytorch_model-00030-of-00036.safetensors": "52017c4e7a7622caf41b5638c9f5670cdbe683ca158c650c102dee7db77a21a0",
+      "pytorch_model-00031-of-00036.safetensors": "595d6832ae7c0bc602f09db5085d1ffb6d3d0eefde5334b038174d9a679e14c6",
+      "pytorch_model-00032-of-00036.safetensors": "ce282ec1948eae29b6766b717b5ef61f9e70ce67b4f3eb941f801b2a59526b65",
+      "pytorch_model-00033-of-00036.safetensors": "d54819763862df5da76be25d1e25a8366407add31bf749a098ca9265c0a6e4bc",
+      "pytorch_model-00034-of-00036.safetensors": "5db1fc8429dd8b14759068c0026ea84e3476ce44f2d7f715792f28da4a4e59d7",
+      "pytorch_model-00035-of-00036.safetensors": "9e151f279a2b3fcfc13dd8a5b52609dbbb3d35c454b1371d044ed7df08d3bef7",
+      "pytorch_model-00036-of-00036.safetensors": "80ed9da7581f3f6226e9dfd701210b6d61fd7461343b45883eeb0271d39eca06",
+      "tokenizer.json": "838d767b7c9925ff257feb20eaa4299a8e3cc35bb3d805589c373f51d2cc3cb6",
+      "tokenizer_config.json": "068cfdcf2bcef44fd77f935a9fb41b4d45af547fd41b95079817bd40b24fe518"
+    }
+  },
+  "benchmarks": {
+    "arc_easy": {
+      "acc": 0.76978,
+      "acc_norm": 0.7399,
+      "correct_raw": 1829,
+      "correct_norm": 1758,
+      "total": 2376
+    },
+    "arc_challenge": {
+      "acc": 0.47014,
+      "acc_norm": 0.48805,
+      "correct_raw": 551,
+      "correct_norm": 572,
+      "total": 1172
+    },
+    "openbookqa": {
+      "acc": 0.31,
+      "acc_norm": 0.396,
+      "correct_raw": 155,
+      "correct_norm": 198,
+      "total": 500
+    },
+    "hellaswag": {
+      "acc": 0.53047,
+      "acc_norm": 0.70743,
+      "correct_raw": 5327,
+      "correct_norm": 7104,
+      "total": 10042
+    },
+    "winogrande": {
+      "acc": 0.66614,
+      "correct": 844,
+      "total": 1267
+    },
+    "boolq": {
+      "acc": 0.85291,
+      "correct": 2789,
+      "total": 3270,
+      "pred_yes_rate": 0.61896,
+      "yes_acc": 0.87949,
+      "yes_correct": 1788,
+      "yes_total": 2033,
+      "no_acc": 0.80922,
+      "no_correct": 1001,
+      "no_total": 1237,
+      "balanced_acc": 0.84435
+    },
+    "mmlu": {
+      "acc": 0.64485,
+      "correct": 9055,
+      "total": 14042,
+      "categories": {
+        "Humanities": {
+          "acc": 0.55239,
+          "correct": 2599,
+          "total": 4705
+        },
+        "Other": {
+          "acc": 0.69155,
+          "correct": 2242,
+          "total": 3242
+        },
+        "STEM": {
+          "acc": 0.62525,
+          "correct": 1887,
+          "total": 3018
+        },
+        "Social_Sciences": {
+          "acc": 0.75626,
+          "correct": 2327,
+          "total": 3077
+        }
+      }
+    },
+    "lambada": {
+      "acc": 0.62449,
+      "correct": 3218,
+      "total": 5153,
+      "word_nll": 1.76691,
+      "word_ppl": 5.8527
+    },
+    "blimp": {
+      "acc": 0.80896,
+      "correct": 542,
+      "total": 670
+    },
+    "wikitext103": {
+      "nll": 2.44261,
+      "ppl": 11.503,
+      "tokens": 247824
+    },
+    "gsm8k": {
+      "acc": 0.875,
+      "correct": 175,
+      "total": 200,
+      "diagnostics": {
+        "stopped_on_blank_line": 198,
+        "stopped_on_question": 0,
+        "hit_max_new_tokens": 2,
+        "has_hash_marker": 198,
+        "fallback_last_num_used": 2,
+        "no_number_extracted": 0,
+        "on_incorrect": {
+          "stopped_on_blank_line": 23,
+          "stopped_on_question": 0,
+          "hit_max_new_tokens": 2,
+          "has_hash_marker": 23,
+          "fallback_last_num_used": 2,
+          "no_number_extracted": 0
+        }
+      },
+      "generation_dump": {
+        "file": "gsm8k_v15_ref.jsonl",
+        "rows": 200,
+        "sha256": "9e42c03a217155a5c238a3c210801c7552b8cbced22a3703a47d48bdd3af39e8"
+      }
+    }
+  },
+  "external7_avg": 0.6421828571428572,
+  "eval_seconds": 1779.020570609
+}

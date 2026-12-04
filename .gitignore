@@ -1,0 +1,8 @@
+__pycache__/
+*.pt
+*.safetensors
+*.jsonl
+!src/fjpt/eval_suite/blimp_fixed_670.jsonl
+!results/**/gsm8k_v15_*.jsonl
+!results/diagnostics_and_ablations/prof_mmap_22gb/metrics.jsonl
+.venv/

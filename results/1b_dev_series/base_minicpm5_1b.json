@@ -1,0 +1,125 @@
+{
+  "model_key": "base",
+  "label": "MiniCPM5-1B-Base",
+  "dtype": "bf16",
+  "wall_sec": 232.78,
+  "peak_vram_gib": 3.33,
+  "completed_jst": "2026-11-27T09:12:10.091178+09:00",
+  "benchmarks": {
+    "arc_easy": {
+      "acc": 0.70118,
+      "acc_norm": 0.66246,
+      "correct_raw": 1666,
+      "correct_norm": 1574,
+      "total": 2376
+    },
+    "arc_challenge": {
+      "acc": 0.33874,
+      "acc_norm": 0.36945,
+      "correct_raw": 397,
+      "correct_norm": 433,
+      "total": 1172
+    },
+    "openbookqa": {
+      "acc": 0.234,
+      "acc_norm": 0.328,
+      "correct_raw": 117,
+      "correct_norm": 164,
+      "total": 500
+    },
+    "hellaswag": {
+      "acc": 0.4291,
+      "acc_norm": 0.56772,
+      "correct_raw": 4309,
+      "correct_norm": 5701,
+      "total": 10042
+    },
+    "winogrande": {
+      "acc": 0.58169,
+      "correct": 737,
+      "total": 1267
+    },
+    "boolq": {
+      "acc": 0.68777,
+      "correct": 2249,
+      "total": 3270
+    },
+    "mmlu": {
+      "acc": 0.39368,
+      "correct": 5528,
+      "total": 14042,
+      "categories": {
+        "Humanities": {
+          "acc": 0.37067,
+          "correct": 1744,
+          "total": 4705
+        },
+        "Other": {
+          "acc": 0.43523,
+          "correct": 1411,
+          "total": 3242
+        },
+        "STEM": {
+          "acc": 0.35089,
+          "correct": 1059,
+          "total": 3018
+        },
+        "Social_Sciences": {
+          "acc": 0.42704,
+          "correct": 1314,
+          "total": 3077
+        }
+      }
+    },
+    "lambada": {
+      "acc": 0.55152,
+      "correct": 2842,
+      "total": 5153,
+      "word_nll": 2.16067,
+      "word_ppl": 8.677
+    },
+    "blimp": {
+      "acc": 0.8,
+      "correct": 536,
+      "total": 670
+    },
+    "wikitext103": {
+      "nll": 2.64063,
+      "ppl": 14.022,
+      "tokens": 252303
+    },
+    "gsm8k": {
+      "acc": 0.295,
+      "correct": 59,
+      "total": 200
+    }
+  },
+  "routec_held_fp32": {
+    "macro_logq": -0.8658710012378993,
+    "macro_acc": 0.5996921549155909,
+    "grammar": null,
+    "natural_nll": 3.0485198497772217,
+    "family": {
+      "CommonsenseQA": [
+        -1.2113054830225314,
+        0.4888888888888889
+      ],
+      "CosmosQA": [
+        -0.799562976500917,
+        0.6484607745779543
+      ],
+      "SciFact": [
+        -0.6797291006916434,
+        0.5
+      ],
+      "digit_lock": [
+        -0.7601960297580509,
+        0.6527777777777778
+      ],
+      "reversible_strip": [
+        -0.8785614162163543,
+        0.7083333333333334
+      ]
+    }
+  }
+}
