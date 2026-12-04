@@ -9,6 +9,8 @@
 * [日本語論文 PDF（コンパイル済み 13ページ: paper/draft_ja.pdf）](paper/draft_ja.pdf) ／ [図入り Markdown 版（paper/draft_ja.md）](paper/draft_ja.md)
 * [英語論文（図入り Markdown 版: paper/paper_en.md）](paper/paper_en.md)
 * [データ来歴・29バンク SHA-256・13-gram 除染監査（docs/DATA_PROVENANCE_AND_DECONTAMINATION.md）](docs/DATA_PROVENANCE_AND_DECONTAMINATION.md)
+* [再現性・実行環境監査・公開コードSHA対応表（docs/REPRODUCIBILITY_AND_CODE_AUDIT.md）](docs/REPRODUCIBILITY_AND_CODE_AUDIT.md)
+* [依存パッケージ一覧（requirements.txt）](requirements.txt)
 * [論文図版 PDF / PNG（paper/figures/ — Fig 1〜4）](paper/figures/)
 * [3モデル統一実験の評価結果・GSM8K生成ダンプ・来歴・テレメトリ JSON（results/main_experiments/）](results/main_experiments/)
 * [1B 逆伝播勾配整合性診断・単一要因引き算アブレーション・第2シード・対応付き統計検定・22GB mmap 計測 JSON（results/diagnostics_and_ablations/）](results/diagnostics_and_ablations/)
@@ -56,11 +58,13 @@ fjpt/
 
 ---
 
-## 1. ベンチマーク比較表と論文図版を再生成する
+## 1. 評価ハッシュ・実行契約監査・比較表・論文図版を検証・再生成する
 
-比較表の再生成は Python 標準ライブラリだけで動作します。図版の再生成には `matplotlib` を使用します。
+評価器の SHA-256 照合、ストリーム整合性監査、13-gram 除染セルフテスト、および比較表の再生成は **Python 標準ライブラリだけ** で動作します。図版の再生成には `matplotlib` を使用します。
 
 ```bash
+python3 scripts/verify_reproducibility_contract.py
+python3 scripts/decontaminate_13gram.py --self-test
 python3 scripts/summarize_results.py
 python3 scripts/plot_paper_figures.py
 ```
@@ -69,7 +73,7 @@ python3 scripts/plot_paper_figures.py
 
 ## 2. CPU で動作検証テストを回す
 
-GPU を使わずに（`accelerate` 非導入の最小 CPU 環境でも動作）、対称摂動計算・層化サンプラー・FP64 リッジ較正・ディスク `mmap` FP32 マスターとのビット一致・チェックポイント再開・真の勾配診断の非破壊性・McNemar/ブートストラップ検定を検証できます。
+`pip install -r requirements.txt` 導入環境において、GPU を使わずに（`accelerate` 不要）、対称摂動計算・層化サンプラー・FP64 リッジ較正・ディスク `mmap` FP32 マスターとのビット一致・チェックポイント再開・真の勾配診断の非破壊性・McNemar/ブートストラップ検定を検証できます。
 
 ```bash
 CUDA_VISIBLE_DEVICES="" python3 -B src/fjpt/checks/verify.py

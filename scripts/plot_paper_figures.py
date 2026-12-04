@@ -266,6 +266,7 @@ def plot_fig4_causal_diagnostics_and_ablations():
     c_raw = [m["oracle_bp_alignment"]["propose_batch_global_cos"]["fjpt_raw_jacobian"] * 1e3 for m in diag]
     c_unit = [m["oracle_bp_alignment"]["propose_batch_global_cos"]["fjpt_gated_unit_rms"] * 1e3 for m in diag]
     c_dfa = [m["oracle_bp_alignment"]["propose_batch_global_cos"]["random_dfa_rank_k"] * 1e3 for m in diag]
+    c_comb = [m["oracle_bp_alignment"]["propose_batch_global_cos"]["fjpt_combined_step"] * 1e3 for m in diag]
     r_conf = [m["layer_confidence_stats"]["conf_vs_true_bp_cos_pearson"] for m in diag]
 
     ax1.axhline(0.0, color="#666666", ls=":", lw=1.0)
@@ -273,6 +274,7 @@ def plot_fig4_causal_diagnostics_and_ablations():
     ax1.plot(x_pos, c_raw, "s--", color="#377eb8", lw=1.6, label="FJPT Raw Jacobian")
     ax1.plot(x_pos, c_unit, "^:", color="#7570b3", lw=1.5, label="Inside-Norm Unit-RMS Only")
     ax1.plot(x_pos, c_dfa, "x-.", color="#d95f02", lw=1.5, label="Fixed Random DFA (Live Oja)")
+    ax1.plot(x_pos, c_comb, "v-", color="#111111", lw=1.4, markersize=5, label="Realized Composite Step")
     ax1.set_xticks(x_pos)
     ax1.set_xticklabels(x_lbls)
     ax1.set_xlabel("Training Step")
@@ -321,7 +323,7 @@ def plot_fig4_causal_diagnostics_and_ablations():
         ax3.scatter(pt["ppl"], pt["mmlu"], s=95, color=col, marker=mk, edgecolor="black", linewidth=0.5, zorder=4)
         ax3.annotate(lbl, (pt["ppl"], pt["mmlu"]), xytext=off, textcoords="offset points",
                      fontsize=7.8, color=col, fontweight="bold")
-    ax3.set_title("C. Knowledge (MMLU) vs. Drift (PPL)")
+    ax3.set_title("C. MMLU Accuracy vs. PPL Drift")
     ax3.set_xlabel("WikiText-103 Perplexity (lower → less drift)")
     ax3.set_ylabel("MMLU 57-Subject Accuracy (%) ↑")
     ax3.set_xlim(13.92, 15.14)

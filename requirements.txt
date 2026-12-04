@@ -1,0 +1,13 @@
+# Core runtime and CPU verification suite
+torch>=2.4.0
+transformers>=4.46.0
+tokenizers>=0.20.0
+safetensors>=0.4.5
+numpy>=1.26.0
+
+# Optional: full 11-benchmark evaluation loader, figure plotting, and 13-gram corpus decontamination
+datasets>=3.0.0
+pyarrow>=17.0.0
+huggingface_hub>=0.26.0
+matplotlib>=3.9.0
+xxhash>=3.5.0
