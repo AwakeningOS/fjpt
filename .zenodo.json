@@ -32,7 +32,7 @@
   "related_identifiers": [
     {
       "identifier": "https://github.com/AwakeningOS/fjpt",
-      "relation": "isSupplementTo",
+      "relation": "isSupplementedBy",
       "resource_type": "software"
     }
   ],
