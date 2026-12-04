@@ -1,5 +1,5 @@
 {
-  "corpus_name": "OMNI_PHYSICS_CORPUS_V3_K2_50K_20261128",
+  "corpus_name": "fjpt_29bank_decontaminated_corpus_20261128",
   "stream_manifest": "src/fjpt/corpus_stream.json",
   "stream_seed": 20261130,
   "sequence_token_limit": 384,
@@ -282,6 +282,31 @@
         "file_sha256s": [
           "f9d914d1818c0aba98cabdf8af2bc4bd943c462b9c5e7062647e05c2ce3315d1"
         ]
+      }
+    },
+    "row_accounting": {
+      "active_29_banks_total_rows": 409457,
+      "stage1_curated_27_base_banks_audited_rows": 300448,
+      "stage1_exact_hits": 0,
+      "stage1_ngram13_hits": 0,
+      "stage2_expansion_4_banks_audited_rows": 305351,
+      "stage2_expansion_breakdown": {
+        "math_contrast_active": 100000,
+        "gsm_contrast_initial_active": 5351,
+        "boolq_verify_unused_in_fjpt": 100000,
+        "cloze_unused_in_fjpt": 100000
+      },
+      "stage2_exact_hits": 0,
+      "stage2_ngram13_hits": 0,
+      "gsm_contrast_onpolicy_orca_augmentation": {
+        "decontaminated_stage1_orca_prompts_appended": 3658,
+        "final_gsm_contrast_rows": 9009
+      },
+      "active_29_banks_sum_check": "300448 (27 Stage-1 banks) + 9009 (gsm_contrast) + 100000 (math_contrast) = 409457",
+      "loaded_gold_sequences_1b_37b": {
+        "train_rows": 93273,
+        "holdout_rows": 348,
+        "selection_rule": "gold sequence only (sequences[gold]), token length <= 384, 12 holdouts/bank, per-bank take cap (900..4000)"
       }
     }
   },

@@ -11,11 +11,14 @@ To prevent confusion between evaluation integrity and within-step estimator vari
 
 ## 2. Normalization and 13-Gram Screening Specification
 
-- **Text Normalization**: `Unicode NFKC, casefold, Unicode alphanumeric words with underscores excluded, single-space joins`
-- **Exact-Match Hash**: `xxHash3 128-bit` over `875,129` normalized reference strings
-- **N-Gram Contamination Filter**: `13`-word sliding window hashed with `xxHash3 64-bit` over `7,144,847` reference n-grams
-- **Audited Candidate Fields**: Every saved candidate's decoded prefix, suffix and full text, plus task-specific passage, hypothesis, question, solution and joined fields.
-- **Final Corpus Audit (`29-source decontaminated post-training corpus (build 2026-11-28)`)**: `305,351` rows verified; **`0` exact hits** and **`0` 13-gram hits**.
+- **Text Normalization**: `Unicode NFKC, casefold, Unicode alphanumeric words with underscores excluded (r"[^\W_]+"), single-space joins`
+- **Exact-Match Hash**: `xxHash3 128-bit` (`xxhash.xxh3_128_intdigest`) over `875,129` normalized reference strings
+- **N-Gram Contamination Filter**: `13`-word sliding window hashed with `xxHash3 64-bit` (`xxhash.xxh3_64_intdigest`) over `7,144,847` reference n-grams
+- **Audited Candidate Fields**: Every saved candidate's decoded prefix, suffix and full text, plus task-specific passage, hypothesis, question, solution, choices of $\ge 4$ normalized words, and composite joined fields (`scripts/decontaminate_13gram.py`).
+- **Two-Stage Row Accounting Across All `409,457` Active Bank Rows (`93,273` Loaded Train Rows)**:
+  1. **Stage-1 Curated Base Banks (`27` active banks = `300,448` rows)**: Screened at intake and final readback against all 33 reference suites; **`0` exact hits** and **`0` 13-gram hits** across all `300,448` rows.
+  2. **Stage-2 Contrastive Expansion Audit (`305,351` audited rows; `2` active banks = `109,009` final rows)**: Screened `math_contrast` (`100,000` rows) and initial `gsm_contrast` (`5,351` rows), alongside two auxiliary banks not used in FJPT (`boolq_verify` `100,000` and `cloze` `100,000`, totaling `305,351` rows; **`0` exact hits** and **`0` 13-gram hits**). `gsm_contrast` was subsequently expanded to `9,009` rows by appending `3,658` prompts drawn from the Stage-1-decontaminated `orca` bank with model-generated negative continuations (`300,448 + 9,009 + 100,000 = 409,457` total rows across the 29 active bank files).
+  3. **Stage-3 Stream Loading (`93,273` train + `348` holdout rows on 1B/3.7B; `92,818` + `348` on 4B)**: At training startup (`src/fjpt/stream.py`), `Stream` extracts strictly the gold sequence (`sequences[gold]`, ignoring contrastive negative slots), enforces `len(ids) <= 384`, reserves `12` holdout rows per bank (`348` total), and applies per-bank `take` caps (`900`–`4,000`), ensuring all loaded training examples derive from decontaminated prompts and gold targets.
 
 ## 3. All 29 Active Post-Training Banks (`corpus_stream.json`)
 
@@ -93,5 +96,5 @@ To prevent confusion between evaluation integrity and within-step estimator vari
 
 ## 5. Software Environment Record
 
-- **3-Model FJPT Full & Reference Runs (Colab NVIDIA A100-SXM4-80GB / NVIDIA L4)**: Python `3.12`, PyTorch `2.14.1+cu130`, Transformers `5.22.1`, NumPy `2.x` (exact per-run contracts saved in `results/fjpt_final/{minicpm5_1b,k2_37b,qwen35_4b}/RUN_CONTRACT.json` and `STREAM_AUDIT.json`).
+- **3-Model FJPT Full & Reference Runs (Colab NVIDIA A100-SXM4-80GB / NVIDIA L4)**: Python `3.12`, PyTorch `2.14.1+cu130`, Transformers `5.22.1`, NumPy `2.4.6` (exact per-run contracts saved in `results/main_experiments/{minicpm5_1b,k2_37b,qwen35_4b}/RUN_CONTRACT.json` and `STREAM_AUDIT.json`; locked version list in [`requirements-lock.txt`](../requirements-lock.txt)).
 - **Deterministic Execution Settings**: `torch.use_deterministic_algorithms(True)`, `torch.set_float32_matmul_precision('highest')`, `seed = 20261129`, stream seed `20261130`.

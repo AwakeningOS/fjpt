@@ -35,7 +35,7 @@ During packaging for public release, internal prototype module and class identif
 | `stream.py` | `src/fjpt/stream.py` | Updated default stream filename to `corpus_stream.json` |
 | `run_fjpt.py` | `scripts/run_fjpt.py` | Updated module imports and added `--probe-batch` flag alias |
 
-Historical `RUN_CONTRACT.json` digests are preserved unmodified as immutable experimental records rather than overwritten retroactively. Functional behavior, checkpoint bit-identity on resume, `mmap` master parity, and diagnostic/ablation execution are verified end-to-end by the CPU test suites (`src/fjpt/checks/verify.py`, `src/fjpt/checks/verify_final.py`, `scripts/verify_diagnostics_cpu.py`) using the dependencies pinned in [`requirements.txt`](../requirements.txt).
+Historical `RUN_CONTRACT.json` digests are preserved unmodified as immutable experimental records rather than overwritten retroactively. Functional behavior, checkpoint bit-identity on resume, `mmap` master parity, and diagnostic/ablation execution are verified end-to-end by the CPU test suites (`src/fjpt/checks/verify.py`, `src/fjpt/checks/verify_final.py`, `scripts/verify_diagnostics_cpu.py`). Compatible minimum package ranges are listed in [`requirements.txt`](../requirements.txt), while exact execution-time package versions (`torch==2.14.1`, `transformers==5.22.1` / `5.23.0`, `numpy==2.4.6`, `datasets==3.6.0`, `xxhash==4.0.1`) are recorded in [`requirements-lock.txt`](../requirements-lock.txt).
 
 ---
 
@@ -50,7 +50,7 @@ Historical `RUN_CONTRACT.json` digests are preserved unmodified as immutable exp
 | Transformers | `5.22.1` | `5.23.0` |
 | Stream Cache Digest (`stream_sha256`) | `213b7a3b41f12d54...` | `5dfcdbfa117d4ad4...` (identical across all 4 follow-up runs) |
 
-Because `Stream` incorporates installed `transformers`/`tokenizers` version strings into its binary cache header digest (`src/fjpt/stream.py`), upgrading `transformers` from `5.22.1` to `5.23.0` changed `stream_sha256` even though all 29 bank counts, token-length histograms, and 50:50 BoolQ balances in `STREAM_AUDIT.json` remained identical. Confirming trajectory equivalence prior to the Step 2,001 cosine annealing fork, **`FJPT Full (Seed 1)` and `Subtractive: No Annealing` match to `0.0000` (`max_abs_diff = 0.0`) across all 11 benchmarks at both Step 1,000 (`51.5960%` 7-task avg, `39.3530%` MMLU, `14.2920` WT103 PPL) and Step 2,000 (`51.8490%` 7-task avg, `41.7750%` MMLU, `14.7815` WT103 PPL)** (verified automatically by `scripts/verify_reproducibility_contract.py`).
+Because `Stream` incorporates installed `transformers`/`tokenizers` version strings into its binary cache header digest (`src/fjpt/stream.py`), upgrading `transformers` from `5.22.1` to `5.23.0` changed `stream_sha256` even though all 29 bank counts, token-length histograms, and 50:50 BoolQ balances in `STREAM_AUDIT.json` remained identical. Supporting trajectory comparability prior to the Step 2,001 cosine annealing fork, **`FJPT Full (Seed 1)` and `Subtractive: No Annealing` match to `0.0000` (`max_abs_diff = 0.0`) across all 11 saved benchmark metrics at both Step 1,000 (`51.5960%` 7-task avg, `39.3530%` MMLU, `14.2920` WT103 PPL) and Step 2,000 (`51.8490%` 7-task avg, `41.7750%` MMLU, `14.7815` WT103 PPL)** (verified automatically by `scripts/verify_reproducibility_contract.py`; note that saved evaluation metric identity strongly supports comparability, though intermediate checkpoint weights from those runs were not retained for direct tensor comparison).
 
 ---
 

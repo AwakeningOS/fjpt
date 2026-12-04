@@ -22,9 +22,9 @@ python3 -c "import pyarrow, safetensors, accelerate; from transformers import Qw
   python3 -m pip install -q -U transformers accelerate safetensors pyarrow huggingface-hub
 
 if [ ! -f "${OMNI_EXTRACT}/minicpm5_v8/tokenizer.json" ]; then
-  OMNI_ARCHIVE="$(find /content/drive/MyDrive -name 'OMNI_PHYSICS_CORPUS_V3_1B_50K_20261128.tar.zst' -print -quit)"
+  OMNI_ARCHIVE="$(find /content/drive/MyDrive -name 'FJPT_29BANK_CORPUS_20261128.tar.zst' -print -quit)"
   if [ -z "${OMNI_ARCHIVE}" ]; then
-    echo "ERROR: OMNI_PHYSICS_CORPUS_V3_1B_50K_20261128.tar.zst not found in /content/drive/MyDrive" >&2
+    echo "ERROR: FJPT_29BANK_CORPUS_20261128.tar.zst not found in /content/drive/MyDrive" >&2
     exit 1
   fi
   echo "[setup] Extracting ${OMNI_ARCHIVE} -> ${OMNI_EXTRACT} ..."

@@ -86,7 +86,7 @@ PY
 }
 OMNI_DIR="$(find_omni)"
 if [[ -z $OMNI_DIR ]]; then
-  archive="$(find "$DRIVE_MYDRIVE" -type f -name OMNI_PHYSICS_CORPUS_V3_1B_50K_20261128.tar.zst -print -quit)"
+  archive="$(find "$DRIVE_MYDRIVE" -type f -name FJPT_29BANK_CORPUS_20261128.tar.zst -print -quit)"
   [[ -n $archive ]] || fail "OMNI V3 1B archive missing under $DRIVE_MYDRIVE"
   if ! command -v zstd >/dev/null; then apt-get -qq update && apt-get -qq install -y zstd; fi
   mkdir -p "$OMNI_EXTRACT"

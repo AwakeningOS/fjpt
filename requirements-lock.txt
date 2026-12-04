@@ -1,0 +1,9 @@
+# Exact software versions recorded in Google Colab execution contracts
+# (results/main_experiments/*/RUN_CONTRACT.json & results/diagnostics_and_ablations/*/RUN_CONTRACT.json)
+# Python: 3.12 (Colab runtime; CUDA 13.0 build)
+# Note: Main 3-model runs used transformers==5.22.1; 1B Seed 2 & subtractive ablations used transformers==5.23.0.
+torch==2.14.1
+transformers==5.22.1
+numpy==2.4.6
+datasets==3.6.0
+xxhash==4.0.1

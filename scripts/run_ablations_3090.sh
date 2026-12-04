@@ -5,7 +5,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON="${PYTHON:-/home/youthk/.local/share/venvs/llm-cu130-py312/bin/python}"
-OMNI_DIR="${OMNI_DIR:-/mnt/experiments/OMNI_PHYSICS_CORPUS_V3_1B_50K_20261128/minicpm5_v8}"
+OMNI_DIR="${OMNI_DIR:-/mnt/experiments/FJPT_29BANK_CORPUS_20261128/minicpm5_v8}"
 WORK_ROOT="${WORK_ROOT:-/mnt/experiments/FJPT_PLAN_A_1B_20261202}"
 RESULTS_FINAL="${REPO_ROOT}/results/main_experiments"
 

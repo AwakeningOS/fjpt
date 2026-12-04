@@ -10,7 +10,7 @@
 * [英語論文（図入り Markdown 版: paper/paper_en.md）](paper/paper_en.md)
 * [データ来歴・29バンク SHA-256・13-gram 除染監査（docs/DATA_PROVENANCE_AND_DECONTAMINATION.md）](docs/DATA_PROVENANCE_AND_DECONTAMINATION.md)
 * [再現性・実行環境監査・公開コードSHA対応表（docs/REPRODUCIBILITY_AND_CODE_AUDIT.md）](docs/REPRODUCIBILITY_AND_CODE_AUDIT.md)
-* [依存パッケージ一覧（requirements.txt）](requirements.txt)
+* [依存パッケージ一覧（通常利用: requirements.txt）](requirements.txt) ／ [実験実行時の固定バージョン記録（requirements-lock.txt）](requirements-lock.txt)
 * [論文図版 PDF / PNG（paper/figures/ — Fig 1〜4）](paper/figures/)
 * [3モデル統一実験の評価結果・GSM8K生成ダンプ・来歴・テレメトリ JSON（results/main_experiments/）](results/main_experiments/)
 * [1B 逆伝播勾配整合性診断・単一要因引き算アブレーション・第2シード・対応付き統計検定・22GB mmap 計測 JSON（results/diagnostics_and_ablations/）](results/diagnostics_and_ablations/)
@@ -60,7 +60,7 @@ fjpt/
 
 ## 1. 評価ハッシュ・実行契約監査・比較表・論文図版を検証・再生成する
 
-評価器の SHA-256 照合、ストリーム整合性監査、13-gram 除染セルフテスト、および比較表の再生成は **Python 標準ライブラリだけ** で動作します。図版の再生成には `matplotlib` を使用します。
+評価器の SHA-256 照合、ストリーム・件数整合性監査、および比較表の再生成は **Python 標準ライブラリだけ** で動作します。除染仕様セルフテストには `xxhash`、図版の再生成には `matplotlib` を使用します。
 
 ```bash
 python3 scripts/verify_reproducibility_contract.py

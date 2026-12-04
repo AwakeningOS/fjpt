@@ -105,10 +105,30 @@ def main() -> None:
     eval_res = verify_eval_harness_hashes()
     stream_res = verify_stream_audit_and_pre_annealing_parity()
     mod_res = verify_public_module_mapping()
+
+    prov = json.loads((MAIN_RES / "CORPUS_PROVENANCE.json").read_text(encoding="utf-8"))
+    banks = prov["banks"]
+    total_bank_rows = sum(b["bank_total_rows"] for b in banks)
+    loaded_train_1b = sum(b["loaded_train_rows_1b_37b"] for b in banks)
+    loaded_holdout = sum(b["loaded_holdout_rows"] for b in banks)
+    stage2_names = {"gsm_contrast", "math_contrast"}
+    stage1_rows = sum(b["bank_total_rows"] for b in banks if b["name"] not in stage2_names)
+    stage2_rows = sum(b["bank_total_rows"] for b in banks if b["name"] in stage2_names)
+    assert (total_bank_rows, stage1_rows, stage2_rows, loaded_train_1b, loaded_holdout) == (
+        409457, 300448, 109009, 93273, 348
+    )
+
     print(json.dumps({
         "status": "PASS",
         "eval_harness_verification": eval_res,
         "stream_and_pre_annealing_parity": stream_res,
+        "corpus_row_accounting": {
+            "active_29_banks_total_rows": total_bank_rows,
+            "stage1_27_base_banks_rows": stage1_rows,
+            "stage2_2_contrastive_banks_rows": stage2_rows,
+            "loaded_train_rows_1b_37b": loaded_train_1b,
+            "loaded_holdout_rows": loaded_holdout,
+        },
         "training_module_mapping": mod_res,
     }, indent=2))
 
