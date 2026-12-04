@@ -1,11 +1,14 @@
 # FJPT — Forward-Only Post-Training of Large Language Models via Online Jacobian Estimation
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24811498.svg)](https://doi.org/10.5281/zenodo.24811498)
+
 **Author**: Yusuke Maeda  
+**DOI**: [10.5281/zenodo.24811498](https://doi.org/10.5281/zenodo.24811498)  
 **Repository**: `https://github.com/AwakeningOS/fjpt`
 
 **FJPT（Forward Jacobian Post-Training）** は、事前学習済みの因果言語モデル（Hugging Face `CausalLM`）に対して **自動微分（Forward-mode AD / JVP）も誤差逆伝播（`.backward()`）も一切使わず**、正負対称の有限差分プローブとオンライン有効ヤコビアン代理モデル（effective Jacobian surrogate）推定によって既存の線形層重みを直接更新する事後学習手法・ランタイムです。推論時の追加パラメータ（LoRA アダプタ等）を増やさず、更新後のモデルはそのまま標準の BF16 Hugging Face モデルとして書き出せます。
 
-* [英語論文 PDF（コンパイル済み 17ページ: paper/main.pdf）](paper/main.pdf) ／ [arXiv 形式 LaTeX 原稿（paper/main.tex）](paper/main.tex)
+* [英語論文 PDF（コンパイル済み 18ページ: paper/main.pdf）](paper/main.pdf) ／ [arXiv 形式 LaTeX 原稿（paper/main.tex）](paper/main.tex)
 * [日本語論文 PDF（コンパイル済み 13ページ: paper/draft_ja.pdf）](paper/draft_ja.pdf) ／ [図入り Markdown 版（paper/draft_ja.md）](paper/draft_ja.md)
 * [英語論文（図入り Markdown 版: paper/paper_en.md）](paper/paper_en.md)
 * [データ来歴・29バンク SHA-256・13-gram 除染監査（docs/DATA_PROVENANCE_AND_DECONTAMINATION.md）](docs/DATA_PROVENANCE_AND_DECONTAMINATION.md)
@@ -97,6 +100,21 @@ bash scripts/run_ablations_3090.sh
 
 ---
 
+## 引用（Citation）
+
+```bibtex
+@misc{maeda2026fjpt,
+  author       = {Maeda, Yusuke},
+  title        = {Forward-Only Post-Training of Large Language Models via Online Jacobian Estimation},
+  year         = {2026},
+  publisher    = {Zenodo},
+  doi          = {10.5281/zenodo.24811498},
+  url          = {https://doi.org/10.5281/zenodo.24811498}
+}
+```
+
+---
+
 ## ライセンス
 
-本リポジトリのソースコードは [Apache-2.0](LICENSE) で提供します。利用する外部モデルおよびデータセットは、それぞれの元のライセンスに従います。
+本リポジトリのソースコードは [Apache-2.0](LICENSE) で提供します（論文 PDF は CC BY 4.0）。利用する外部モデルおよびデータセットは、それぞれの元のライセンスに従います。
